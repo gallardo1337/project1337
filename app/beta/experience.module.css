@@ -1,4 +1,5 @@
 .experience {
+  --header-height: 92px;
   --ink: #070707;
   --surface: #0e0e0f;
   --surface-2: #151517;
@@ -323,10 +324,12 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 80;
-  height: 92px;
-  display: flex;
+  height: var(--header-height);
+  display: grid;
+  grid-template-areas: "brand nav tools";
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
   padding: 0 clamp(24px, 4vw, 72px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(7, 7, 7, 0.82);
@@ -334,7 +337,8 @@
 }
 
 .brand {
-  width: max-content;
+  grid-area: brand;
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 15px;
@@ -361,14 +365,12 @@
 }
 
 .nav {
-  position: absolute;
-  top: 0;
-  left: 50%;
+  grid-area: nav;
   height: 100%;
   display: flex;
+  justify-content: center;
   align-items: stretch;
   gap: 34px;
-  transform: translateX(-50%);
 }
 
 .nav button {
@@ -405,6 +407,7 @@
 }
 
 .headerTools {
+  grid-area: tools;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1498,7 +1501,7 @@
 .actorArchivePage,
 .profilePage,
 .detailPage {
-  padding-top: 92px;
+  padding-top: var(--header-height);
 }
 
 .actorArchivePage {
@@ -1935,7 +1938,7 @@
 /* Actor profile */
 .profileHero {
   position: relative;
-  min-height: calc(100svh - 92px);
+  min-height: calc(100svh - var(--header-height));
   overflow: hidden;
   background: #0d0d0f;
 }
@@ -4062,7 +4065,7 @@
   place-content: center;
   justify-items: center;
   gap: 20px;
-  padding-top: 92px;
+  padding-top: var(--header-height);
   background: #080808;
 }
 
@@ -4101,12 +4104,7 @@
 }
 
 @media (max-width: 1180px) {
-  .header {
-    grid-template-columns: auto 1fr auto;
-  }
-
   .nav {
-    justify-content: center;
     gap: 24px;
   }
 
@@ -4194,9 +4192,11 @@
     min-height: 650px;
   }
 
+  .experience {
+    --header-height: 78px;
+  }
+
   .header {
-    height: 78px;
-    grid-template-columns: auto 1fr auto;
     padding: 0 20px;
   }
 
@@ -4231,7 +4231,6 @@
   }
 
   .nav {
-    justify-content: center;
     gap: 18px;
   }
 
@@ -4242,8 +4241,8 @@
   }
 
   .searchBox input {
-    position: fixed;
-    top: 78px;
+    position: absolute;
+    top: 100%;
     right: 0;
     left: 0;
     width: 100%;
@@ -4271,7 +4270,7 @@
   }
 
   .spotlightFrame {
-    top: 78px;
+    top: var(--header-height);
     right: 0;
     left: 0;
     width: 100%;
@@ -4326,13 +4325,6 @@
   .manifesto p,
   .manifesto button {
     grid-column: 1;
-  }
-
-  .archivePage,
-  .actorArchivePage,
-  .profilePage,
-  .detailPage {
-    padding-top: 78px;
   }
 
   .actorArchiveStats {
@@ -4476,27 +4468,29 @@
     margin-top: 34px;
   }
 
+  .experience {
+    --header-height: 104px;
+  }
+
   .header {
-    grid-template-columns: auto 1fr auto;
-    height: 70px;
-    gap: 8px;
+    grid-template-areas: "brand tools" "nav nav";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 58px minmax(0, 1fr);
+    gap: 0 8px;
     padding: 0 12px;
   }
 
   .brand img {
-    width: 76px;
+    width: 68px;
   }
 
   .nav {
-    gap: 12px;
+    gap: 0;
+    border-top: 1px solid var(--line);
   }
 
   .nav button {
-    font-size: 8px;
-  }
-
-  .nav button:last-child {
-    display: none;
+    flex: 1;
   }
 
   .headerTools {
@@ -4570,16 +4564,17 @@
     grid-column: 1;
   }
 
-  .searchBox input {
-    top: 70px;
+  .header .account {
+    position: static;
+  }
+
+  .header .accountMenu {
+    top: 100%;
+    right: 12px;
   }
 
   .spotlight {
     min-height: 740px;
-  }
-
-  .spotlightFrame {
-    top: 70px;
   }
 
   .spotlightFrame img {
@@ -4591,7 +4586,7 @@
   }
 
   .spotlightCount {
-    top: 95px;
+    top: calc(var(--header-height) + 25px);
     right: 16px;
   }
 
@@ -4715,13 +4710,6 @@
 
   .manifesto h2 {
     font-size: 68px;
-  }
-
-  .archivePage,
-  .actorArchivePage,
-  .profilePage,
-  .detailPage {
-    padding-top: 70px;
   }
 
   .actorArchiveIntro {
@@ -5145,15 +5133,6 @@
 }
 
 @media (max-width: 480px) {
-  .header .brand {
-    display: none;
-  }
-
-  .header .nav {
-    left: 12px;
-    transform: none;
-  }
-
   .rouletteFacts {
     grid-template-columns: 1fr 1fr;
   }
@@ -5171,30 +5150,15 @@
 }
 
 
-/* System theme is scoped to the login and landing page. Media and player
-   surfaces retain their dark palette so image overlays stay legible. */
 .landingTheme {
-  color-scheme: light dark;
-  --landing-bg: #f7f5f0;
-  --landing-panel: #fffdf9;
-  --landing-text: #202024;
-  --landing-muted: #51515a;
-  --landing-line: rgba(32, 32, 36, .18);
-  --landing-tint: rgba(32, 32, 36, .04);
-  --landing-accent: #a84200;
+  --landing-bg: var(--ink);
+  --landing-panel: #0d0d0f;
+  --landing-text: var(--paper);
+  --landing-muted: var(--muted);
+  --landing-line: var(--line);
+  --landing-tint: rgba(255, 255, 255, .035);
+  --landing-accent: var(--orange);
   background: var(--landing-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  .landingTheme {
-    --landing-bg: #070707;
-    --landing-panel: #0d0d0f;
-    --landing-text: #f1eee8;
-    --landing-muted: #dedee2;
-    --landing-line: rgba(255, 255, 255, .12);
-    --landing-tint: rgba(255, 255, 255, .035);
-    --landing-accent: #ff7a1a;
-  }
 }
 
 .landingTheme .loginGate {
@@ -5297,10 +5261,6 @@
 
 .landingTheme .manifesto button {
   color: var(--landing-text);
-}
-
-.landingTheme :is(.spotlight, .gateArt, .actorCard, .loadingScreen) {
-  color-scheme: dark;
 }
 
 .landingTheme :is(.loginForm > button, .primaryAction) {

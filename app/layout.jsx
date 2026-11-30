@@ -1,6 +1,11 @@
 import "./globals.css";
 import BetaAnalyticsTracker from "./beta/BetaAnalyticsTracker";
 
+export const viewport = {
+  colorScheme: "dark",
+  themeColor: "#070707",
+};
+
 export const metadata = {
   title: {
     default: "[BETA] 1337 Library",

@@ -2645,7 +2645,7 @@ export default function BetaExperience({
 
   if (!loggedIn) {
     return (
-      <div className={`${styles.experience} ${styles.landingTheme}`} data-landing-theme="system">
+      <div className={`${styles.experience} ${styles.landingTheme}`}>
         <LoginGate
           loginUser={loginUser}
           loginPassword={loginPassword}
@@ -2660,7 +2660,7 @@ export default function BetaExperience({
   }
 
   return (
-    <div className={`${styles.experience} ${!selectedActor && !selectedMovieId && viewMode === "actors" ? styles.landingTheme : ""}`} data-landing-theme={!selectedActor && !selectedMovieId && viewMode === "actors" ? "system" : undefined}>
+    <div className={`${styles.experience} ${!selectedActor && !selectedMovieId && viewMode === "actors" ? styles.landingTheme : ""}`}>
       <AppHeader
         viewMode={viewMode}
         selectedActor={selectedActor}
