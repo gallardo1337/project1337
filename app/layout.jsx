@@ -2,6 +2,11 @@ import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
 import BetaAnalyticsTracker from "./beta/BetaAnalyticsTracker";
 
+export const viewport = {
+  colorScheme: "dark",
+  themeColor: "#070707",
+};
+
 export const metadata = {
   title: {
     default: "1337 Library",
