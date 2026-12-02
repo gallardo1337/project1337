@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { scoreAiFrame } from "../../../lib/thumbnailAiScoring.mjs";
+import {
+  createNudeNetInput,
+  decodeNudeNetOutput,
+  getNudeNetLetterbox,
+  NUDENET_INPUT_SIZE,
+  scoreNudeNetFrame,
+} from "../../../lib/thumbnailNudeNet.mjs";
 import {
   appendThumbnailCandidate,
   clearUnlockedThumbnailCandidates,
@@ -22,20 +28,17 @@ const JPEG_QUALITY = 0.94;
 const SHARPEN_AMOUNT = 0.12;
 const ANALYSIS_WIDTH = 192;
 const ANALYSIS_HEIGHT = 108;
-const AI_ANALYSIS_WIDTH = 640;
-const AI_ANALYSIS_HEIGHT = 360;
 const SUGGESTION_COUNT = 6;
 const EMPTY_MOVIES = [];
 const COMFY_ENDPOINT_STORAGE_KEY = "project1337-comfyui-endpoint";
 const DEFAULT_COMFY_ENDPOINT = "http://127.0.0.1:8188";
 const AI_ENHANCED_STORAGE_KEY = "project1337-ai-enhanced-thumbnails-v1";
 const CHAPTER_POINTS = [0.12, 0.26, 0.4, 0.54, 0.68, 0.82];
-const MEDIAPIPE_WASM_ROOT =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
-const FACE_LANDMARKER_MODEL =
-  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-const POSE_LANDMARKER_MODEL =
-  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const ONNX_RUNTIME_VERSION = "1.31.1";
+const ONNX_RUNTIME_ROOT = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ONNX_RUNTIME_VERSION}/dist/`;
+const NUDENET_MODEL_URL =
+  process.env.NEXT_PUBLIC_NUDENET_MODEL_URL ||
+  "https://huggingface.co/deepghs/nudenet_onnx/resolve/main/320n.onnx";
 
 function formatTimeInput(value) {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
@@ -186,13 +189,13 @@ function analyzeVideoFrame(video, canvas) {
   };
 }
 
-function chooseBestFrames(analyses, { requireFullyVisibleFace = false } = {}) {
-  const ranked = [...analyses]
-    .filter(
-      (analysis) =>
-        !requireFullyVisibleFace || analysis.ai?.hasFullyVisibleFace === true
-    )
-    .sort((left, right) => right.score - left.score);
+function chooseBestFrames(analyses, { preferFullyVisibleFace = false } = {}) {
+  const ranked = [...analyses].sort((left, right) => right.score - left.score);
+  // Erst nur Frames mit vollständigem Gesicht, danach wird mit den übrigen
+  // bestbewerteten Frames aufgefüllt, damit immer sechs Vorschläge entstehen.
+  const pools = preferFullyVisibleFace
+    ? [ranked.filter((analysis) => analysis.ai?.hasFullyVisibleFace === true), ranked]
+    : [ranked];
   const selected = [];
   const passes = [
     { minimumDistance: 0.07, minimumHashDistance: 0.14 },
@@ -201,19 +204,21 @@ function chooseBestFrames(analyses, { requireFullyVisibleFace = false } = {}) {
     { minimumDistance: 0, minimumHashDistance: 0 },
   ];
 
-  for (const pass of passes) {
-    for (const analysis of ranked) {
-      if (selected.includes(analysis)) continue;
+  for (const pool of pools) {
+    for (const pass of passes) {
+      for (const analysis of pool) {
+        if (selected.includes(analysis)) continue;
 
-      const isDifferentEnough = selected.every(
-        (current) =>
-          Math.abs(current.point - analysis.point) >= pass.minimumDistance &&
-          hashDistance(current.hash, analysis.hash) >= pass.minimumHashDistance
-      );
+        const isDifferentEnough = selected.every(
+          (current) =>
+            Math.abs(current.point - analysis.point) >= pass.minimumDistance &&
+            hashDistance(current.hash, analysis.hash) >= pass.minimumHashDistance
+        );
 
-      if (isDifferentEnough) selected.push(analysis);
-      if (selected.length === SUGGESTION_COUNT) {
-        return selected.sort((left, right) => left.point - right.point);
+        if (isDifferentEnough) selected.push(analysis);
+        if (selected.length === SUGGESTION_COUNT) {
+          return selected.sort((left, right) => left.point - right.point);
+        }
       }
     }
   }
@@ -287,14 +292,25 @@ function drawFrame(ctx, video, width, height) {
   ctx.drawImage(video, 0, 0, width, height);
 }
 
-function drawAiAnalysisFrame(canvas, video) {
-  const ctx = canvas.getContext("2d", { alpha: false });
+function drawNudeNetFrame(canvas, video) {
+  const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!ctx) throw new Error("Die KI-Bildanalyse konnte nicht gestartet werden.");
 
-  ctx.fillStyle = "#050506";
+  // Wie im Original-NudeNet: Bild oben links, Rest schwarz auffüllen.
+  const { contentWidth, contentHeight } = getNudeNetLetterbox(
+    video.videoWidth || 16,
+    video.videoHeight || 9,
+    canvas.width
+  );
+  ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(video, 0, 0, contentWidth, contentHeight);
 
-  drawFrame(ctx, video, canvas.width, canvas.height);
+  return {
+    pixels: ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+    contentWidth,
+    contentHeight,
+  };
 }
 
 function applyLightSharpen(ctx, width, height, amount = SHARPEN_AMOUNT) {
@@ -436,64 +452,66 @@ async function prepareImageForUpscale(blob) {
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-async function createAiModels() {
-  const { FilesetResolver, FaceLandmarker, PoseLandmarker } = await import(
-    "@mediapipe/tasks-vision"
-  );
-  const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_ROOT);
-
-  const createWithDelegate = async (delegate) => {
-    const [faceResult, poseResult] = await Promise.allSettled([
-      FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: FACE_LANDMARKER_MODEL,
-          delegate,
-        },
-        runningMode: "IMAGE",
-        numFaces: 4,
-        minFaceDetectionConfidence: 0.42,
-        minFacePresenceConfidence: 0.42,
-        outputFaceBlendshapes: true,
-      }),
-      PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: POSE_LANDMARKER_MODEL,
-          delegate,
-        },
-        runningMode: "IMAGE",
-        numPoses: 4,
-        minPoseDetectionConfidence: 0.42,
-        minPosePresenceConfidence: 0.42,
-        outputSegmentationMasks: false,
-      }),
-    ]);
-
-    if (faceResult.status === "rejected" || poseResult.status === "rejected") {
-      if (faceResult.status === "fulfilled") faceResult.value.close();
-      if (poseResult.status === "fulfilled") poseResult.value.close();
-      throw faceResult.status === "rejected"
-        ? faceResult.reason
-        : poseResult.reason;
-    }
-
-    const faceLandmarker = faceResult.value;
-    const poseLandmarker = poseResult.value;
-
-    return {
-      faceLandmarker,
-      poseLandmarker,
-      close() {
-        faceLandmarker.close();
-        poseLandmarker.close();
-      },
-    };
-  };
-
-  try {
-    return await createWithDelegate("GPU");
-  } catch {
-    return createWithDelegate("CPU");
+function loadOnnxRuntime() {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("ONNX Runtime läuft nur im Browser."));
   }
+  if (window.ort?.InferenceSession) return Promise.resolve(window.ort);
+  if (window.__project1337OrtPromise) return window.__project1337OrtPromise;
+
+  window.__project1337OrtPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = `${ONNX_RUNTIME_ROOT}ort.wasm.min.js`;
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.onload = () =>
+      window.ort?.InferenceSession
+        ? resolve(window.ort)
+        : reject(new Error("ONNX Runtime wurde nicht initialisiert."));
+    script.onerror = () => reject(new Error("ONNX Runtime konnte nicht geladen werden."));
+    document.head.appendChild(script);
+  }).catch((loadError) => {
+    window.__project1337OrtPromise = null;
+    throw loadError;
+  });
+
+  return window.__project1337OrtPromise;
+}
+
+async function createAiModels() {
+  const ort = await loadOnnxRuntime();
+  ort.env.wasm.wasmPaths = ONNX_RUNTIME_ROOT;
+  // Mehrere Threads gehen nur mit Cross-Origin-Isolation.
+  ort.env.wasm.numThreads = globalThis.crossOriginIsolated
+    ? Math.min(4, navigator.hardwareConcurrency || 1)
+    : 1;
+
+  const session = await ort.InferenceSession.create(NUDENET_MODEL_URL, {
+    executionProviders: ["wasm"],
+    graphOptimizationLevel: "all",
+  });
+  const inputName = session.inputNames[0];
+  const outputName = session.outputNames[0];
+
+  return {
+    async detect(canvas, video) {
+      const { pixels, contentWidth, contentHeight } = drawNudeNetFrame(canvas, video);
+      const input = new ort.Tensor(
+        "float32",
+        createNudeNetInput(pixels, NUDENET_INPUT_SIZE),
+        [1, 3, NUDENET_INPUT_SIZE, NUDENET_INPUT_SIZE]
+      );
+      const results = await session.run({ [inputName]: input });
+      const output = results[outputName];
+      return decodeNudeNetOutput(output.data, output.dims, {
+        contentWidth,
+        contentHeight,
+      });
+    },
+    close() {
+      session.release?.().catch?.(() => {});
+    },
+  };
 }
 
 export default function AdminThumbnailStudio({
@@ -1435,23 +1453,21 @@ export default function AdminThumbnailStudio({
           throw modelError;
         });
       }
-      let faceLandmarker;
-      let poseLandmarker;
+      let detector;
       try {
-        const models = await aiModelsRef.current;
-        faceLandmarker = models.faceLandmarker;
-        poseLandmarker = models.poseLandmarker;
-      } catch {
+        detector = await aiModelsRef.current;
+      } catch (modelError) {
+        console.error("NudeNet konnte nicht geladen werden:", modelError);
         throw new Error(
-          "Die KI-Modelle konnten nicht geladen werden. Prüfe die Internetverbindung und versuche es erneut."
+          "Das NudeNet-Modell konnte nicht geladen werden. Prüfe die Internetverbindung oder NEXT_PUBLIC_NUDENET_MODEL_URL und versuche es erneut."
         );
       }
       const technicalCanvas = document.createElement("canvas");
       technicalCanvas.width = ANALYSIS_WIDTH;
       technicalCanvas.height = ANALYSIS_HEIGHT;
       const aiCanvas = document.createElement("canvas");
-      aiCanvas.width = AI_ANALYSIS_WIDTH;
-      aiCanvas.height = AI_ANALYSIS_HEIGHT;
+      aiCanvas.width = NUDENET_INPUT_SIZE;
+      aiCanvas.height = NUDENET_INPUT_SIZE;
       const analyses = [];
 
       setGenerating({
@@ -1468,14 +1484,10 @@ export default function AdminThumbnailStudio({
         await waitForFramePaint();
 
         const technical = analyzeVideoFrame(video, technicalCanvas);
-        drawAiAnalysisFrame(aiCanvas, video);
-        const faceResult = faceLandmarker.detect(aiCanvas);
-        const poseResult = poseLandmarker.detect(aiCanvas);
-        const aiResult = scoreAiFrame({
+        const detections = await detector.detect(aiCanvas, video);
+        const aiResult = scoreNudeNetFrame({
           technicalScore: technical.score,
-          faceLandmarks: faceResult.faceLandmarks,
-          faceBlendshapes: faceResult.faceBlendshapes,
-          poseLandmarks: poseResult.landmarks,
+          detections,
         });
 
         analyses.push({
@@ -1494,11 +1506,11 @@ export default function AdminThumbnailStudio({
       }
 
       const bestFrames = chooseBestFrames(analyses, {
-        requireFullyVisibleFace: true,
+        preferFullyVisibleFace: true,
       });
       if (!bestFrames.length) {
         throw new Error(
-          "In den geprüften Szenen wurde kein vollständig sichtbares Gesicht erkannt. Wähle eine andere Szene oder erfasse den Frame manuell."
+          "Es konnten keine passenden Frames gefunden werden. Wähle eine andere Szene oder erfasse den Frame manuell."
         );
       }
 
@@ -1536,7 +1548,7 @@ export default function AdminThumbnailStudio({
         (analysis) => analysis.ai?.hasFullyVisibleFace
       ).length;
       setNotice(
-        `KI-Auswahl: ${analysisPoints.length} Szenen geprüft, ${framesWithCompleteFaces} mit vollständig sichtbarem Gesicht. ${bestFrames.length} passende Vorschläge sind fertig.`
+        `NudeNet-Auswahl: ${analysisPoints.length} Szenen geprüft, ${framesWithCompleteFaces} mit vollständig sichtbarem Gesicht. ${bestFrames.length} Vorschläge mit Gesicht und Körper sind fertig.`
       );
     } catch (generationError) {
       if (
@@ -1735,13 +1747,13 @@ export default function AdminThumbnailStudio({
     : "KI";
   const aiGenerationTitle = aiGenerating
     ? generating.phase === "models"
-      ? "KI-Modelle werden geladen"
+      ? "NudeNet wird geladen"
       : generating.phase === "analysis"
-        ? "Personen und Gesichter werden analysiert"
+        ? "Gesichter und Körper werden analysiert"
         : "KI-Frames werden erstellt"
     : candidates.length
-      ? "Weitere vollständige Gesichter finden"
-      : "Vollständige Gesichter finden";
+      ? "Weitere Gesicht-+-Körper-Frames finden"
+      : "Gesicht + Körper finden";
   const generationActionLabel = generating.active
     ? generating.phase === "models"
       ? "KI-Modelle werden geladen…"
@@ -2203,7 +2215,7 @@ export default function AdminThumbnailStudio({
                       {aiGenerationTitle}
                       <b>BETA</b>
                     </strong>
-                    <small>30 Szenen · vollständiges Gesicht · Mindestgröße · Bildrand</small>
+                    <small>30 Szenen · NudeNet · Gesicht + Körper · Bildrand</small>
                   </div>
                 </button>
                 <button
@@ -2279,7 +2291,9 @@ export default function AdminThumbnailStudio({
                             ? "KI AUFGEWERTET"
                             : candidate.generator === "ai"
                             ? candidate.ai?.hasFullyVisibleFace
-                              ? "KI · GANZES GESICHT"
+                              ? candidate.ai?.bodyPartCount
+                                ? "KI · GESICHT + KÖRPER"
+                                : "KI · GANZES GESICHT"
                               : "KI BETA"
                             : candidate.generator === "standard"
                               ? "STANDARD"
