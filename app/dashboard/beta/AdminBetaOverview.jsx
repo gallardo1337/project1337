@@ -40,7 +40,6 @@ export default function AdminBetaOverview({
   onEditMovie,
   onResetAllViews,
   resettingViews,
-  children,
 }) {
   const totalViews = movies.reduce(
     (sum, movie) => sum + (Number(metricMap[movie.id]?.view_count) || 0),
@@ -188,8 +187,6 @@ export default function AdminBetaOverview({
           <p>Vollständiger Katalog</p>
         </article>
       </section>
-
-      {children}
 
       <section className="adminOverviewGrid">
         <article className="adminOverviewPanel adminOverviewPanel--recent">

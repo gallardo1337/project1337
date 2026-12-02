@@ -2202,9 +2202,6 @@ export function DashboardExperience() {
   );
 
   const SidebarContent = BetaSidebarContent;
-  const reportList = (
-    <ReportedMovies reports={movieReports.reports} error={movieReports.error} onEditMovie={handleEditFilm} />
-  );
 
   const betaWorkspace =
     activeFilmSection === "reports"
@@ -2946,9 +2943,7 @@ export function DashboardExperience() {
                       onEditMovie={handleEditFilm}
                       onResetAllViews={() => handleResetMovieViews()}
                       resettingViews={resettingViews === "all"}
-                    >
-                      {reportList}
-                    </AdminBetaOverview>
+                    />
                   ) : null}
 
                   {activeFilmSection !== "overview" ? (
@@ -3005,7 +3000,13 @@ export function DashboardExperience() {
                     </header>
                   ) : null}
 
-                  {activeFilmSection === "reports" && reportList}
+                  {activeFilmSection === "reports" && (
+                    <ReportedMovies
+                      reports={movieReports.reports}
+                      error={movieReports.error}
+                      onEditMovie={handleEditFilm}
+                    />
+                  )}
 
                   {activeFilmSection === "health" ? (
                     <AdminMediaHealth
