@@ -222,3 +222,38 @@ test("Der Modus ändert die Rangfolge derselben Frames", () => {
   assert.ok(fullbodyMode(bodyFrame).score > fullbodyMode(coupleFrame).score);
   assert.ok(bothMode(coupleFrame).score > bothMode(bodyFrame).score);
 });
+
+test("Im Beide-Modus verliert ein Frame ohne Partner klar gegen einen mit Partner", () => {
+  const sharpSolo = scoreNudeNetFrame({
+    technicalScore: 0.95,
+    detections: [femaleFace, ...fullBody],
+    mode: "both",
+  });
+  const softCouple = scoreNudeNetFrame({
+    technicalScore: 0.55,
+    detections: [femaleFace, maleFace],
+    mode: "both",
+  });
+  assert.ok(softCouple.score > sharpSolo.score);
+});
+
+test("Kleine Partnergesichter gelten noch als sichtbar, ein unsicherer Treffer nur als Hinweis", () => {
+  const smallPartner = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [
+      femaleFace,
+      detection("FACE_MALE", { x: 0.7, y: 0.2, width: 0.035, height: 0.06, score: 0.36 }),
+    ],
+    mode: "both",
+  });
+  const hint = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [femaleFace, detection("FACE_MALE", { x: 0.95, y: 0.2, width: 0.05, score: 0.28 })],
+    mode: "both",
+  });
+  const solo = scoreNudeNetFrame({ technicalScore: 0.7, detections: [femaleFace], mode: "both" });
+  assert.equal(smallPartner.hasBothPerformers, true);
+  assert.equal(hint.hasBothPerformers, false);
+  assert.equal(hint.hasPartnerFace, true);
+  assert.ok(hint.score > solo.score);
+});

@@ -38,8 +38,14 @@ test("both thumbnail generators use the configurable time and current video posi
   assert.match(studio, /aria-label="Frühester Suchzeitpunkt"[\s\S]*?type="time"/);
   assert.match(studio, /Aktuelle Position übernehmen/);
   assert.equal(
-    (studio.match(/createThumbnailAnalysisPoints\(duration, analysisStartTime\)/g) || [])
+    (studio.match(/createThumbnailAnalysisPoints\(\s*duration,\s*analysisStartTime\b/g) || [])
       .length,
     2
   );
+});
+
+test("Die Anzahl der Stichproben pro Abschnitt ist einstellbar", () => {
+  const dense = createThumbnailAnalysisPoints(1000, undefined, () => 0.5, 10);
+  assert.equal(dense.length, 60);
+  assert.ok(dense.every((item, index) => index === 0 || item.point > dense[index - 1].point));
 });

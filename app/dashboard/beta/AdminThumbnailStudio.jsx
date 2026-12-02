@@ -33,6 +33,8 @@ const SUGGESTION_COUNT = 6;
 const EMPTY_MOVIES = [];
 const COMFY_ENDPOINT_STORAGE_KEY = "project1337-comfyui-endpoint";
 const DEFAULT_COMFY_ENDPOINT = "http://127.0.0.1:8188";
+// Szenen mit beiden Gesichtern sind seltener, daher dichter abtasten.
+const AI_SAMPLES_PER_BAND = { fullbody: 5, both: 10 };
 const AI_MODE_STORAGE_KEY = "project1337-thumbnail-ai-mode";
 const AI_MODES = [
   {
@@ -203,15 +205,17 @@ function analyzeVideoFrame(video, canvas) {
   };
 }
 
-function chooseBestFrames(analyses, { preferredFlag = null } = {}) {
+function chooseBestFrames(analyses, { preferredFlags = [] } = {}) {
   const ranked = [...analyses].sort((left, right) => right.score - left.score);
   // Erst Frames, die das Ziel des KI-Modus erfüllen (Ganzkörper bzw. beide
   // Darsteller), dann mit vollständigem Frauengesicht, danach wird mit den
   // übrigen bestbewerteten Frames aufgefüllt, damit immer sechs Vorschläge
   // entstehen.
-  const pools = preferredFlag
+  const pools = preferredFlags.length
     ? [
-        ranked.filter((analysis) => analysis.ai?.[preferredFlag] === true),
+        ...preferredFlags.map((flag) =>
+          ranked.filter((analysis) => analysis.ai?.[flag] === true)
+        ),
         ranked.filter((analysis) => analysis.ai?.hasFullyVisibleFace === true),
         ranked,
       ]
@@ -1452,7 +1456,12 @@ export default function AdminThumbnailStudio({
 
     setError(null);
     setNotice(null);
-    const analysisPoints = createThumbnailAnalysisPoints(duration, analysisStartTime);
+    const analysisPoints = createThumbnailAnalysisPoints(
+      duration,
+      analysisStartTime,
+      Math.random,
+      AI_SAMPLES_PER_BAND[aiMode] || 5
+    );
     if (!analysisPoints.length) {
       setError("Der Startzeitpunkt muss vor dem Ende des Suchbereichs liegen.");
       return;
@@ -1530,7 +1539,10 @@ export default function AdminThumbnailStudio({
       }
 
       const bestFrames = chooseBestFrames(analyses, {
-        preferredFlag: aiMode === NUDENET_MODES.BOTH ? "hasBothPerformers" : "hasFullBody",
+        preferredFlags:
+          aiMode === NUDENET_MODES.BOTH
+            ? ["hasBothPerformers", "hasPartnerFace"]
+            : ["hasFullBody"],
       });
       if (!bestFrames.length) {
         throw new Error(
@@ -2248,7 +2260,7 @@ export default function AdminThumbnailStudio({
                         <b>BETA</b>
                       </strong>
                       <small>
-                        30 Szenen · NudeNet ·{" "}
+                        {(AI_SAMPLES_PER_BAND[aiMode] || 5) * 6} Szenen · NudeNet ·{" "}
                         {AI_MODES.find((mode) => mode.value === aiMode)?.hint}
                       </small>
                     </div>
