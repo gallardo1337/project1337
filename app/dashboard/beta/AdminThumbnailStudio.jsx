@@ -33,8 +33,9 @@ const SUGGESTION_COUNT = 6;
 const EMPTY_MOVIES = [];
 const COMFY_ENDPOINT_STORAGE_KEY = "project1337-comfyui-endpoint";
 const DEFAULT_COMFY_ENDPOINT = "http://127.0.0.1:8188";
-// Szenen mit beiden Gesichtern sind seltener, daher dichter abtasten.
-const AI_SAMPLES_PER_BAND = { fullbody: 5, both: 10 };
+// Szenen mit beiden Gesichtern sind selten, daher deutlich dichter abtasten
+// (6 Abschnitte × 20 = 120 Szenen).
+const AI_SAMPLES_PER_BAND = { fullbody: 5, both: 20 };
 const AI_MODE_STORAGE_KEY = "project1337-thumbnail-ai-mode";
 const AI_MODES = [
   {
@@ -205,8 +206,13 @@ function analyzeVideoFrame(video, canvas) {
   };
 }
 
-function chooseBestFrames(analyses, { preferredFlags = [] } = {}) {
-  const ranked = [...analyses].sort((left, right) => right.score - left.score);
+function chooseBestFrames(analyses, { preferredFlags = [], requiredFlag = null } = {}) {
+  const sorted = [...analyses].sort((left, right) => right.score - left.score);
+  // Mit requiredFlag kommen ausschließlich passende Frames in Frage – lieber
+  // weniger als sechs Vorschläge als unpassende.
+  const ranked = requiredFlag
+    ? sorted.filter((analysis) => analysis.ai?.[requiredFlag] === true)
+    : sorted;
   // Erst Frames, die das Ziel des KI-Modus erfüllen (Ganzkörper bzw. beide
   // Darsteller), dann mit vollständigem Frauengesicht, danach wird mit den
   // übrigen bestbewerteten Frames aufgefüllt, damit immer sechs Vorschläge
@@ -1538,15 +1544,17 @@ export default function AdminThumbnailStudio({
         });
       }
 
-      const bestFrames = chooseBestFrames(analyses, {
-        preferredFlags:
-          aiMode === NUDENET_MODES.BOTH
-            ? ["hasBothPerformers", "hasPartnerFace"]
-            : ["hasFullBody"],
-      });
+      const bestFrames = chooseBestFrames(
+        analyses,
+        aiMode === NUDENET_MODES.BOTH
+          ? { requiredFlag: "hasBothPerformers" }
+          : { preferredFlags: ["hasFullBody"] }
+      );
       if (!bestFrames.length) {
         throw new Error(
-          "Es konnten keine passenden Frames gefunden werden. Wähle eine andere Szene oder erfasse den Frame manuell."
+          aiMode === NUDENET_MODES.BOTH
+            ? `In ${analysisPoints.length} Szenen wurde kein Frame mit beiden Gesichtern gefunden. Wähle einen anderen Startzeitpunkt oder erfasse den Frame manuell.`
+            : "Es konnten keine passenden Frames gefunden werden. Wähle eine andere Szene oder erfasse den Frame manuell."
         );
       }
 

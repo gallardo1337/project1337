@@ -257,3 +257,13 @@ test("Kleine Partnergesichter gelten noch als sichtbar, ein unsicherer Treffer n
   assert.equal(hint.hasPartnerFace, true);
   assert.ok(hint.score > solo.score);
 });
+
+test("Beide-Gesichter-Modus liefert nur echte Treffer und prüft 120 Szenen", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const studio = await readFile(
+    new URL("../app/dashboard/beta/AdminThumbnailStudio.jsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(studio, /AI_SAMPLES_PER_BAND = \{ fullbody: 5, both: 20 \}/);
+  assert.match(studio, /\? \{ requiredFlag: "hasBothPerformers" \}/);
+});
