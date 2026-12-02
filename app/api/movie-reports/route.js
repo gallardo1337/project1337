@@ -15,7 +15,7 @@ export async function GET() {
     const pageSize = 500;
     while (true) {
       let query = supabase.from("beta_movie_reports")
-        .select("movie_id,reported_at,movies(title,year)")
+        .select("movie_id,reported_at,movies(*)")
         .order("movie_id").limit(pageSize);
       if (lastID) query = query.gt("movie_id", lastID);
       const { data, error } = await query;

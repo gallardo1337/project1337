@@ -6,6 +6,7 @@ import { mediaUrl } from "../../lib/mediaUrl.mjs";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import AdminBetaOverview from "./beta/AdminBetaOverview.jsx";
+import { ReportedMovies, useMovieReports } from "./beta/MovieReports.jsx";
 import AdminUsageAnalytics from "./beta/AdminUsageAnalytics.jsx";
 import AdminMediaHealth from "./beta/AdminMediaHealth.jsx";
 import AdminMovieFilePicker from "./AdminMovieFilePicker.jsx";
@@ -604,6 +605,7 @@ function movieFileName(fileUrl) {
 
 const AdminNavIcon = ({ name }) => {
   const paths = {
+    reports: <path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0" />,
     overview: (
       <>
         <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -727,6 +729,8 @@ export function DashboardExperience() {
   const [loginLoading, setLoginLoading] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
 
+  const movieReports = useMovieReports(loggedIn && sessionChecked);
+
   // Tabs: Filme / Neuer Film / Stammdaten
   const [activeFilmSection, setActiveFilmSection] = useState("overview");
   const [planetUpdatesUnread, setPlanetUpdatesUnread] = useState(0);
@@ -809,6 +813,8 @@ export function DashboardExperience() {
   const [filmSaving, setFilmSaving] = useState(false);
 
   const [editingFilmId, setEditingFilmId] = useState(null);
+  const [editingReportDate, setEditingReportDate] = useState(null);
+  const [returnToReports, setReturnToReports] = useState(false);
 
   // Browser-Merker und sicheres Server-Cookie gemeinsam prüfen.
   useEffect(() => {
@@ -1793,6 +1799,8 @@ export function DashboardExperience() {
     setSelectedSupportActorIds([]);
     setSelectedTagIds([]);
     setEditingFilmId(null);
+    setEditingReportDate(null);
+    setReturnToReports(false);
     setFilmWizardStep(0);
     setFilmWizardMaxStep(0);
 
@@ -1857,22 +1865,17 @@ export function DashboardExperience() {
 
     try {
       if (editingFilmId) {
-        const { data, error: updateError } = await supabase
-          .from("movies")
-          .update(payload)
-          .eq("id", editingFilmId)
-          .select("*")
-          .single();
+        const response = await fetch(`/api/movies/${encodeURIComponent(editingFilmId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ movie: payload, reported_at: editingReportDate }),
+        });
+        const saved = await response.json();
+        if (!response.ok) throw new Error(saved.error || "Film konnte nicht gespeichert werden.");
 
-        if (updateError) {
-          console.error(updateError);
-          setError(updateError.message);
-          return false;
-        }
-
-        setFilme((prev) =>
-          prev.map((f) => (f.id === editingFilmId ? data : f))
-        );
+        setFilme((prev) => prev.map((film) => film.id === editingFilmId ? saved.movie : film));
+        movieReports.afterSave(editingFilmId, saved.closed_reported_at);
+        if (returnToReports) setActiveFilmSection("reports");
         resetFilmForm();
       } else {
         const { data, error: insertError } = await supabase
@@ -1903,6 +1906,8 @@ export function DashboardExperience() {
 
   const handleEditFilm = (film) => {
     setEditingFilmId(film.id);
+    setEditingReportDate(movieReports.reports?.find(report => report.movie_id === film.id)?.reported_at ?? null);
+    setReturnToReports(activeFilmSection === "reports");
     setFilmTitel(film.title || "");
     setFilmJahr(film.year ? String(film.year) : "");
     setFilmStudioId(film.studio_id || "");
@@ -1927,6 +1932,8 @@ export function DashboardExperience() {
   };
 
   const handleCancelEdit = () => {
+    if (filmSaving) return;
+    if (returnToReports) setActiveFilmSection("reports");
     resetFilmForm();
   };
 
@@ -2126,6 +2133,7 @@ export function DashboardExperience() {
 
   const betaNavItems = [
     { key: "overview", label: "Übersicht", icon: "overview", section: "overview" },
+    { key: "reports", label: `Reports (${movieReports.reports?.length ?? "…"})`, icon: "reports", section: "reports" },
     { key: "analytics", label: "Nutzungsstatistik", icon: "analytics", section: "analytics" },
     { key: "director", label: "Startseiten-Regisseur", icon: "director", section: "director" },
     { key: "stats", label: "Filmarchiv", icon: "movies", section: "stats", count: filme.length },
@@ -2194,9 +2202,14 @@ export function DashboardExperience() {
   );
 
   const SidebarContent = BetaSidebarContent;
+  const reportList = (
+    <ReportedMovies reports={movieReports.reports} error={movieReports.error} onEditMovie={handleEditFilm} />
+  );
 
   const betaWorkspace =
-    activeFilmSection === "analytics"
+    activeFilmSection === "reports"
+      ? { eyebrow: "Arbeitsbereich", title: "Reports", description: "Offene Filmmeldungen vom Apple TV." }
+      : activeFilmSection === "analytics"
       ? {
           eyebrow: "Beta Usage Intelligence",
           title: "Nutzungsstatistik",
@@ -2933,7 +2946,9 @@ export function DashboardExperience() {
                       onEditMovie={handleEditFilm}
                       onResetAllViews={() => handleResetMovieViews()}
                       resettingViews={resettingViews === "all"}
-                    />
+                    >
+                      {reportList}
+                    </AdminBetaOverview>
                   ) : null}
 
                   {activeFilmSection !== "overview" ? (
@@ -2989,6 +3004,8 @@ export function DashboardExperience() {
                       </div>
                     </header>
                   ) : null}
+
+                  {activeFilmSection === "reports" && reportList}
 
                   {activeFilmSection === "health" ? (
                     <AdminMediaHealth

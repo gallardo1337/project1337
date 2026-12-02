@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import ResolutionIndicator from "../../components/ResolutionIndicator";
 
 const formatNumber = (value) =>
@@ -27,60 +26,6 @@ const movieDate = (movie) => {
   }).format(date);
 };
 
-function ReportedMovies({ movies, onEditMovie }) {
-  const [reports, setReports] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer;
-    async function refresh() {
-      try {
-        const response = await fetch("/api/movie-reports", { cache: "no-store", signal: controller.signal });
-        if (!response.ok) throw new Error();
-        const body = await response.json();
-        setReports(body.reports);
-        setError("");
-      } catch {
-        if (!controller.signal.aborted) setError("Filmmeldungen konnten nicht geladen werden.");
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 30000);
-      }
-    }
-    refresh();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, []);
-
-  return (
-    <section className="adminOverviewPanel" aria-labelledby="reported-movies-heading">
-      <div className="adminPanelHeading">
-        <h2 id="reported-movies-heading">Gemeldete Filme</h2>
-      </div>
-      <div className="adminReportList">
-        {error && <p role="alert">{error}</p>}
-        {!error && reports === null && <p>Meldungen werden geladen…</p>}
-        {!error && reports?.length === 0 && <p>Keine gemeldeten Filme.</p>}
-        {reports?.length > 0 && (
-          <ul>
-            {reports.map((report) => {
-              const movie = movies.find((item) => item.id === report.movie_id);
-              return (
-                <li key={report.movie_id}>
-                  <span><strong>{report.movies?.title || report.movie_id}</strong>{report.movies?.year && ` (${report.movies.year})`}</span>
-                  {movie && <button type="button" onClick={() => onEditMovie(movie)}>Bearbeiten</button>}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </section>
-  );
-}
-
 export default function AdminBetaOverview({
   movies,
   mainActors,
@@ -95,6 +40,7 @@ export default function AdminBetaOverview({
   onEditMovie,
   onResetAllViews,
   resettingViews,
+  children,
 }) {
   const totalViews = movies.reduce(
     (sum, movie) => sum + (Number(metricMap[movie.id]?.view_count) || 0),
@@ -243,7 +189,7 @@ export default function AdminBetaOverview({
         </article>
       </section>
 
-      <ReportedMovies movies={movies} onEditMovie={onEditMovie} />
+      {children}
 
       <section className="adminOverviewGrid">
         <article className="adminOverviewPanel adminOverviewPanel--recent">
