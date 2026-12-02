@@ -7,6 +7,7 @@ import {
   decodeNudeNetOutput,
   getNudeNetLetterbox,
   NUDENET_INPUT_SIZE,
+  NUDENET_MODES,
   scoreNudeNetFrame,
 } from "../../../lib/thumbnailNudeNet.mjs";
 import {
@@ -32,6 +33,19 @@ const SUGGESTION_COUNT = 6;
 const EMPTY_MOVIES = [];
 const COMFY_ENDPOINT_STORAGE_KEY = "project1337-comfyui-endpoint";
 const DEFAULT_COMFY_ENDPOINT = "http://127.0.0.1:8188";
+const AI_MODE_STORAGE_KEY = "project1337-thumbnail-ai-mode";
+const AI_MODES = [
+  {
+    value: NUDENET_MODES.FULLBODY,
+    label: "Ganzkörper",
+    hint: "Frauengesicht + ganzer Körper",
+  },
+  {
+    value: NUDENET_MODES.BOTH,
+    label: "Beide Gesichter",
+    hint: "beide Darsteller erkennbar",
+  },
+];
 const AI_ENHANCED_STORAGE_KEY = "project1337-ai-enhanced-thumbnails-v1";
 const CHAPTER_POINTS = [0.12, 0.26, 0.4, 0.54, 0.68, 0.82];
 const ONNX_RUNTIME_VERSION = "1.31.1";
@@ -189,12 +203,18 @@ function analyzeVideoFrame(video, canvas) {
   };
 }
 
-function chooseBestFrames(analyses, { preferFullyVisibleFace = false } = {}) {
+function chooseBestFrames(analyses, { preferredFlag = null } = {}) {
   const ranked = [...analyses].sort((left, right) => right.score - left.score);
-  // Erst nur Frames mit vollständigem Gesicht, danach wird mit den übrigen
-  // bestbewerteten Frames aufgefüllt, damit immer sechs Vorschläge entstehen.
-  const pools = preferFullyVisibleFace
-    ? [ranked.filter((analysis) => analysis.ai?.hasFullyVisibleFace === true), ranked]
+  // Erst Frames, die das Ziel des KI-Modus erfüllen (Ganzkörper bzw. beide
+  // Darsteller), dann mit vollständigem Frauengesicht, danach wird mit den
+  // übrigen bestbewerteten Frames aufgefüllt, damit immer sechs Vorschläge
+  // entstehen.
+  const pools = preferredFlag
+    ? [
+        ranked.filter((analysis) => analysis.ai?.[preferredFlag] === true),
+        ranked.filter((analysis) => analysis.ai?.hasFullyVisibleFace === true),
+        ranked,
+      ]
     : [ranked];
   const selected = [];
   const passes = [
@@ -566,6 +586,7 @@ export default function AdminThumbnailStudio({
   const [comfySupirModel, setComfySupirModel] = useState("");
   const [comfySdxlModels, setComfySdxlModels] = useState([]);
   const [comfySdxlModel, setComfySdxlModel] = useState("");
+  const [aiMode, setAiMode] = useState(NUDENET_MODES.FULLBODY);
   const [enhancementMode, setEnhancementMode] = useState(embeddedMovie ? "deblur-upscale" : "upscale");
   const [comfyStatus, setComfyStatus] = useState("idle");
   const [enhancing, setEnhancing] = useState(false);
@@ -588,6 +609,8 @@ export default function AdminThumbnailStudio({
     try {
       const savedEndpoint = window.localStorage.getItem(COMFY_ENDPOINT_STORAGE_KEY);
       if (savedEndpoint) setComfyEndpoint(savedEndpoint);
+      const savedAiMode = window.localStorage.getItem(AI_MODE_STORAGE_KEY);
+      if (AI_MODES.some((mode) => mode.value === savedAiMode)) setAiMode(savedAiMode);
       const savedEnhancedThumbs = window.localStorage.getItem(AI_ENHANCED_STORAGE_KEY);
       if (savedEnhancedThumbs) {
         const parsed = JSON.parse(savedEnhancedThumbs);
@@ -1488,6 +1511,7 @@ export default function AdminThumbnailStudio({
         const aiResult = scoreNudeNetFrame({
           technicalScore: technical.score,
           detections,
+          mode: aiMode,
         });
 
         analyses.push({
@@ -1506,7 +1530,7 @@ export default function AdminThumbnailStudio({
       }
 
       const bestFrames = chooseBestFrames(analyses, {
-        preferFullyVisibleFace: true,
+        preferredFlag: aiMode === NUDENET_MODES.BOTH ? "hasBothPerformers" : "hasFullBody",
       });
       if (!bestFrames.length) {
         throw new Error(
@@ -1544,11 +1568,14 @@ export default function AdminThumbnailStudio({
       }
 
       if (firstCandidate) setSelectedCandidateId(firstCandidate.id);
-      const framesWithCompleteFaces = analyses.filter(
-        (analysis) => analysis.ai?.hasFullyVisibleFace
+      const isBothMode = aiMode === NUDENET_MODES.BOTH;
+      const matchingFrames = analyses.filter((analysis) =>
+        isBothMode ? analysis.ai?.hasBothPerformers : analysis.ai?.hasFullBody
       ).length;
       setNotice(
-        `NudeNet-Auswahl: ${analysisPoints.length} Szenen geprüft, ${framesWithCompleteFaces} mit vollständig sichtbarem Gesicht. ${bestFrames.length} Vorschläge mit Gesicht und Körper sind fertig.`
+        `NudeNet-Auswahl: ${analysisPoints.length} Szenen geprüft, ${matchingFrames} ${
+          isBothMode ? "mit beiden Darstellern gut sichtbar" : "mit Frauengesicht und ganzem Körper"
+        }. ${bestFrames.length} Vorschläge sind fertig.`
       );
     } catch (generationError) {
       if (
@@ -1752,8 +1779,12 @@ export default function AdminThumbnailStudio({
         ? "Gesichter und Körper werden analysiert"
         : "KI-Frames werden erstellt"
     : candidates.length
-      ? "Weitere Gesicht-+-Körper-Frames finden"
-      : "Gesicht + Körper finden";
+      ? aiMode === NUDENET_MODES.BOTH
+        ? "Weitere Frames mit beiden Darstellern"
+        : "Weitere Ganzkörper-Frames finden"
+      : aiMode === NUDENET_MODES.BOTH
+        ? "Beide Darsteller finden"
+        : "Ganzkörper + Gesicht finden";
   const generationActionLabel = generating.active
     ? generating.phase === "models"
       ? "KI-Modelle werden geladen…"
@@ -2203,21 +2234,51 @@ export default function AdminThumbnailStudio({
                     <small>30 Szenen · Schärfe · Licht · Kontrast · Vielfalt</small>
                   </div>
                 </button>
-                <button
-                  type="button"
-                  className="thumbnailStudio__generateAi"
-                  onClick={generateAiSuggestions}
-                  disabled={!canCapture || generating.active || saving}
-                >
-                  <span>{aiGenerationCounter}</span>
-                  <div>
-                    <strong>
-                      {aiGenerationTitle}
-                      <b>BETA</b>
-                    </strong>
-                    <small>30 Szenen · NudeNet · Gesicht + Körper · Bildrand</small>
+                <div className="thumbnailStudio__aiGenerator">
+                  <button
+                    type="button"
+                    className="thumbnailStudio__generateAi"
+                    onClick={generateAiSuggestions}
+                    disabled={!canCapture || generating.active || saving}
+                  >
+                    <span>{aiGenerationCounter}</span>
+                    <div>
+                      <strong>
+                        {aiGenerationTitle}
+                        <b>BETA</b>
+                      </strong>
+                      <small>
+                        30 Szenen · NudeNet ·{" "}
+                        {AI_MODES.find((mode) => mode.value === aiMode)?.hint}
+                      </small>
+                    </div>
+                  </button>
+                  <div
+                    className="thumbnailStudio__aiModes"
+                    role="group"
+                    aria-label="KI-Modus für Thumbnail-Vorschläge"
+                  >
+                    {AI_MODES.map((mode) => (
+                      <button
+                        key={mode.value}
+                        type="button"
+                        aria-pressed={aiMode === mode.value}
+                        className={aiMode === mode.value ? "is-active" : ""}
+                        onClick={() => {
+                          setAiMode(mode.value);
+                          try {
+                            window.localStorage.setItem(AI_MODE_STORAGE_KEY, mode.value);
+                          } catch {
+                            // Ohne Speicher bleibt die Auswahl nur für diese Sitzung.
+                          }
+                        }}
+                        disabled={generating.active}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
                   </div>
-                </button>
+                </div>
                 <button
                   type="button"
                   className="thumbnailStudio__capture"
@@ -2290,11 +2351,13 @@ export default function AdminThumbnailStudio({
                             : candidate.generator === "ai-enhance"
                             ? "KI AUFGEWERTET"
                             : candidate.generator === "ai"
-                            ? candidate.ai?.hasFullyVisibleFace
-                              ? candidate.ai?.bodyPartCount
-                                ? "KI · GESICHT + KÖRPER"
-                                : "KI · GANZES GESICHT"
-                              : "KI BETA"
+                            ? candidate.ai?.mode === "both" && candidate.ai?.hasBothPerformers
+                              ? "KI · BEIDE DARSTELLER"
+                              : candidate.ai?.mode !== "both" && candidate.ai?.hasFullBody
+                                ? "KI · GANZKÖRPER"
+                                : candidate.ai?.hasFullyVisibleFace
+                                ? "KI · GANZES GESICHT"
+                                : "KI BETA"
                             : candidate.generator === "standard"
                               ? "STANDARD"
                               : "MANUELL"}

@@ -144,3 +144,81 @@ test("Technische Qualität bleibt der wichtigste Einzelfaktor", () => {
   assert.ok(sharp.score - blurry.score > 0.3);
   assert.equal(scoreNudeNetFrame({ technicalScore: -2 }).technicalScore, 0);
 });
+
+const femaleFace = detection("FACE_FEMALE", { x: 0.3, y: 0.12, width: 0.1, height: 0.16 });
+const maleFace = detection("FACE_MALE", { x: 0.6, y: 0.14, width: 0.1, height: 0.16, score: 0.6 });
+const fullBody = [
+  detection("FEMALE_BREAST_EXPOSED", { x: 0.28, y: 0.32, width: 0.14, height: 0.12 }),
+  detection("BELLY_EXPOSED", { x: 0.29, y: 0.46, width: 0.12, height: 0.1 }),
+  detection("FEMALE_GENITALIA_EXPOSED", { x: 0.31, y: 0.6, width: 0.08, height: 0.08 }),
+  detection("FEET_EXPOSED", { x: 0.3, y: 0.82, width: 0.1, height: 0.08 }),
+];
+const upperBody = [fullBody[0]];
+
+test("Ganzkörper-Modus bevorzugt den ganzen Körper vor einem Oberkörper-Ausschnitt", () => {
+  const whole = scoreNudeNetFrame({ technicalScore: 0.7, detections: [femaleFace, ...fullBody] });
+  const upper = scoreNudeNetFrame({ technicalScore: 0.7, detections: [femaleFace, ...upperBody] });
+  assert.equal(whole.mode, "fullbody");
+  assert.equal(whole.hasFullBody, true);
+  assert.equal(upper.hasFullBody, false);
+  assert.ok(whole.score > upper.score);
+  assert.ok(whole.coverageScore > upper.coverageScore);
+});
+
+test("Ganzkörper braucht ein vollständiges Frauengesicht", () => {
+  const noFace = scoreNudeNetFrame({ technicalScore: 0.7, detections: fullBody });
+  assert.equal(noFace.hasFullBody, false);
+});
+
+test("Beide-Gesichter-Modus bevorzugt Frames mit Partnergesicht", () => {
+  const both = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [femaleFace, maleFace, ...upperBody],
+    mode: "both",
+  });
+  const single = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [femaleFace, ...upperBody],
+    mode: "both",
+  });
+  assert.equal(both.mode, "both");
+  assert.equal(both.hasBothPerformers, true);
+  assert.equal(single.hasBothPerformers, false);
+  assert.ok(both.score > single.score);
+  assert.ok(both.partnerScore > single.partnerScore);
+});
+
+test("Zwei Darstellerinnen zählen ebenfalls als beide Darsteller", () => {
+  const secondFemale = detection("FACE_FEMALE", { x: 0.62, y: 0.15, width: 0.09, height: 0.15, score: 0.7 });
+  const result = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [femaleFace, secondFemale],
+    mode: "both",
+  });
+  assert.equal(result.hasBothPerformers, true);
+});
+
+test("Ein männlicher Körper ohne Gesicht ist nur ein schwacher Partner-Hinweis", () => {
+  const withMaleBody = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [femaleFace, detection("MALE_GENITALIA_EXPOSED", { x: 0.6, y: 0.6 })],
+    mode: "both",
+  });
+  const withMaleFace = scoreNudeNetFrame({
+    technicalScore: 0.7,
+    detections: [femaleFace, maleFace],
+    mode: "both",
+  });
+  assert.equal(withMaleBody.hasBothPerformers, false);
+  assert.ok(withMaleBody.partnerScore > 0);
+  assert.ok(withMaleFace.partnerScore > withMaleBody.partnerScore);
+});
+
+test("Der Modus ändert die Rangfolge derselben Frames", () => {
+  const bodyFrame = [femaleFace, ...fullBody];
+  const coupleFrame = [femaleFace, maleFace, ...upperBody];
+  const fullbodyMode = (detections) => scoreNudeNetFrame({ technicalScore: 0.7, detections });
+  const bothMode = (detections) => scoreNudeNetFrame({ technicalScore: 0.7, detections, mode: "both" });
+  assert.ok(fullbodyMode(bodyFrame).score > fullbodyMode(coupleFrame).score);
+  assert.ok(bothMode(coupleFrame).score > bothMode(bodyFrame).score);
+});

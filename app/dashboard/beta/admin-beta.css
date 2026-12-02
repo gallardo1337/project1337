@@ -4193,6 +4193,53 @@
   font-size: 8px;
 }
 
+.adminBeta .thumbnailStudio__aiGenerator {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adminBeta .thumbnailStudio__aiGenerator > .thumbnailStudio__generateAi {
+  min-height: 58px;
+  border: 1px solid rgba(249, 115, 22, 0.58);
+  cursor: pointer;
+}
+
+.adminBeta .thumbnailStudio__aiModes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.adminBeta .thumbnailStudio__aiModes button {
+  min-height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.02);
+  color: #8b8b93;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.adminBeta .thumbnailStudio__aiModes button:hover:not(:disabled) {
+  border-color: rgba(249, 115, 22, 0.45);
+  color: #f1eeee;
+}
+
+.adminBeta .thumbnailStudio__aiModes button.is-active {
+  border-color: var(--admin-orange);
+  background: rgba(249, 115, 22, 0.14);
+  color: #f1eeee;
+}
+
+.adminBeta .thumbnailStudio__aiModes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .adminBeta .thumbnailStudio__capture {
   background: rgba(255, 255, 255, 0.025);
   color: #c4c4c9;
