@@ -4,6 +4,30 @@ import { useMemo, useState } from "react";
 import AdminMovieMetadataPicker from "../AdminMovieMetadataPicker";
 import { statisticGroups, emptyCastFilters, rankMovies, statisticsCatalog } from "../../../lib/castStatistics.mjs";
 
+function YearChart({ rows }) {
+  const peak = Math.max(...rows.map(({ count }) => count));
+  return (
+    <figure aria-label="Anzahl der Filme je Erscheinungsjahr">
+      <div className="overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Zeitachse der Erscheinungsjahre">
+        <ol className="m-0 grid list-none auto-cols-[minmax(3rem,1fr)] grid-flow-col px-0 pt-6">
+          {rows.map(({ id, name, count }) => (
+            <li key={id} className="text-center text-sm tabular-nums">
+              <span className="sr-only">{name}, {count} {count === 1 ? "Film" : "Filme"}</span>
+              <div aria-hidden="true" className="flex h-40 items-end justify-center border-b border-neutral-500">
+                <div className="relative w-2/3 max-w-12 rounded-t-sm bg-orange-400"
+                  style={{ height: `${100 * count / peak}%` }}>
+                  <span className="absolute inset-x-0 bottom-full pb-1 font-semibold">{count}</span>
+                </div>
+              </div>
+              <span aria-hidden="true" className="mt-2 block text-neutral-300">{name}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </figure>
+  );
+}
+
 export default function AdminCastStatistics({ movies, mainActors, supportActors, tags, studios, resolutions }) {
   const [group, setGroup] = useState("main_actor_ids");
   const [filters, setFilters] = useState(emptyCastFilters);
@@ -112,7 +136,8 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
               {group === "studio_id" ? "Ohne Studioangabe" : "Ohne Jahresangabe"}: {missingCount}
             </p>
           )}
-          {rows.length ? (
+          {showYearChart && rows.length > 0 && <YearChart rows={rows} />}
+          {!showYearChart && rows.length > 0 && (
             <table className="w-full text-left text-sm">
               <caption className="sr-only">{statisticGroups[group]} nach Anzahl der passenden Filme</caption>
               <thead className="text-neutral-400"><tr>
@@ -121,22 +146,13 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
               </tr></thead>
               <tbody>{rows.map(({ id, name, count }) => (
                 <tr key={id} className="border-t border-white/10">
-                  <th scope="row" className={showYearChart ? "w-full py-2 pr-4 font-normal" : "py-2 font-normal"}>
-                    {showYearChart ? (
-                      <div className="flex items-center gap-3">
-                        <span className="min-w-[4ch] tabular-nums">{name}</span>
-                        <div aria-hidden="true" className="h-3 flex-1 overflow-hidden rounded-sm bg-neutral-800">
-                          <div className="h-full rounded-sm bg-orange-400"
-                            style={{ width: `${100 * count / rows[0].count}%` }} />
-                        </div>
-                      </div>
-                    ) : name}
-                  </th>
+                  <th scope="row" className="py-2 font-normal">{name}</th>
                   <td className="py-2 text-right font-semibold tabular-nums">{count}</td>
                 </tr>
               ))}</tbody>
             </table>
-          ) : <p className="text-sm text-neutral-400" role="status">{matchingMovies
+          )}
+          {rows.length === 0 && <p className="text-sm text-neutral-400" role="status">{matchingMovies
             ? `Für die passenden Filme sind keine ${statisticGroups[group]} hinterlegt.`
             : "Kein Film passt zu diesen Filtern."}</p>}
         </div>

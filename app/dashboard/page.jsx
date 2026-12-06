@@ -86,6 +86,11 @@ async function loadAllRows(query) {
 
 const CHANGELOG = [
   {
+    version: "2.9.2",
+    date: "2026-12-06",
+    items: ["Die Jahresauswertung zeigt senkrechte Säulen. Auf der Zeitachse stehen die Erscheinungsjahre von links nach rechts, vom ältesten bis zum neuesten. Jahre dazwischen ohne Treffer erscheinen mit 0 Filmen."],
+  },
+  {
     version: "2.9.1",
     date: "2026-12-06",
     items: ["Die Jahresauswertung zeigt für jedes Erscheinungsjahr einen horizontalen Balken mit der Anzahl der passenden Filme. Das häufigste Jahr steht oben."],

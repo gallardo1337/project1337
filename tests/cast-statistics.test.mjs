@@ -59,6 +59,17 @@ test("Studio and year rankings count filtered movies, including records with no 
   assert.deepEqual(studios.rows.map(({ name, count }) => [name, count]), [["Alpha", 2], ["Beta", 1], ["Gamma", 1]]);
   const years = rankMovies(catalog.movies, catalog.years, "year", filters);
   assert.equal(years.matchingMovies, 5);
-  assert.deepEqual(years.rows.map(({ name, count }) => [name, count]), [["2020", 2], ["2022", 1], ["2021", 1]]);
+  assert.deepEqual(years.rows.map(({ name, count }) => [name, count]), [["2020", 2], ["2021", 1], ["2022", 1]]);
   assert.equal(rankMovies(catalog.movies, catalog.years, "year", { ...filters, studio_id: "8" }).matchingMovies, 2);
+});
+
+test("The year axis spans the matching years and includes empty calendar years", () => {
+  const catalog = statisticsCatalog([{ year: 2024 }, { year: "2021" }, { year: 2024 }, { year: null }], []);
+  const timeline = (filters) => rankMovies(catalog.movies, catalog.years, "year", { ...emptyCastFilters, ...filters });
+  assert.equal(timeline({}).matchingMovies, 4);
+  assert.deepEqual(timeline({}).rows.map(({ name, count }) => [name, count]), [
+    ["2021", 1], ["2022", 0], ["2023", 0], ["2024", 2],
+  ]);
+  assert.deepEqual(timeline({ year: "2024" }).rows, [{ id: "2024", name: "2024", count: 2 }]);
+  assert.deepEqual(timeline({ year: "2022" }), { matchingMovies: 0, rows: [] });
 });
