@@ -86,6 +86,14 @@ async function loadAllRows(query) {
 
 const CHANGELOG = [
   {
+    version: "2.9.0",
+    date: "2026-12-06",
+    items: [
+      "Die Besetzungsstatistik zeigt, welche Haupt- und Nebendarsteller am häufigsten zu den gewählten Tags oder zur ausgewählten Besetzung passen.",
+      "Dieselbe Auswahl lässt sich nach Studios und Erscheinungsjahren auswerten. Die Ranglisten zeigen die Anzahl der passenden Filme in absteigender Reihenfolge.",
+    ],
+  },
+  {
     version: "2.8.3",
     date: "2026-11-08",
     items: ["Herkunftsländer zählen eindeutige Besucher pro Land und Zeitraum statt einzelner Ereignisse; wiederholte App- und Filmaufrufe erhöhen die Besucherzahl nicht"],
@@ -2205,7 +2213,7 @@ export function DashboardExperience() {
       ? {
           eyebrow: "Filmarchiv",
           title: "Besetzungsstatistik",
-          description: "Wer hat wie oft mitgespielt? Kombiniere Filter und vergleiche die Besetzung der passenden Filme.",
+          description: "Kombiniere Filter und vergleiche die Filmzahlen nach Besetzung, Studio oder Erscheinungsjahr.",
         }
       : activeFilmSection === "updates"
       ? {

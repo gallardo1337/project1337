@@ -2,20 +2,26 @@
 
 import { useMemo, useState } from "react";
 import AdminMovieMetadataPicker from "../AdminMovieMetadataPicker";
-import { castStatisticRoles, emptyCastFilters, rankCast } from "../../../lib/castStatistics.mjs";
+import { statisticGroups, emptyCastFilters, rankMovies, statisticsCatalog } from "../../../lib/castStatistics.mjs";
 
 export default function AdminCastStatistics({ movies, mainActors, supportActors, tags, studios, resolutions }) {
-  const [role, setRole] = useState("main_actor_ids");
+  const [group, setGroup] = useState("main_actor_ids");
   const [filters, setFilters] = useState(emptyCastFilters);
   const [openFilter, setOpenFilter] = useState(null);
-  const actors = role === "main_actor_ids" ? mainActors : supportActors;
+  const catalog = useMemo(() => statisticsCatalog(movies, studios), [movies, studios]);
+  const options = {
+    main_actor_ids: mainActors,
+    supporting_actor_ids: supportActors,
+    studio_id: catalog.studios,
+    year: catalog.years,
+  }[group];
   const { rows, matchingMovies } = useMemo(
-    () => rankCast(movies, actors, role, filters),
-    [movies, actors, role, filters]
+    () => rankMovies(catalog.movies, options, group, filters),
+    [catalog, options, group, filters]
   );
-  const years = useMemo(() => [...new Set(movies.filter((m) => m.year).map((m) => String(m.year)))]
-    .sort((a, b) => b.localeCompare(a, "de", { numeric: true }))
-    .map((year) => ({ id: year, name: year })), [movies]);
+  const missingCount = group === "studio_id" || group === "year"
+    ? matchingMovies - rows.reduce((total, row) => total + row.count, 0)
+    : 0;
 
   const fields = [
     ["tag_ids", "Tags", tags],
@@ -68,8 +74,8 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
           })}
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              ["studio_id", "Studio", studios],
-              ["year", "Erscheinungsjahr", years],
+              ["studio_id", "Studio", catalog.studios],
+              ["year", "Erscheinungsjahr", catalog.years],
               ["resolution_id", "Auflösung", resolutions],
             ].map(([field, label, options]) => (
               <label key={field} className="grid min-w-0 gap-1 text-sm text-neutral-300">
@@ -88,23 +94,28 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
         <div className="adminPanelHeading">
           <div>
             <span aria-live="polite">{matchingMovies} {matchingMovies === 1 ? "passender Film" : "passende Filme"}</span>
-            <h2>Besetzung nach Filmzahl</h2>
+            <h2>Rangliste nach Filmzahl</h2>
           </div>
         </div>
         <div className="p-4 md:p-6">
-          <div role="group" aria-label="Ausgewertete Rolle" className="mb-4 flex flex-wrap gap-2">
-            {Object.entries(castStatisticRoles).map(([field, label]) => (
-              <button type="button" key={field} aria-pressed={field === role} onClick={() => setRole(field)}
-                className={`rounded border px-3 py-2 text-sm ${field === role ? "border-orange-400 bg-orange-400/10 text-orange-300" : "border-white/15 text-neutral-300"}`}>
+          <div role="group" aria-label="Auswertung nach" className="mb-4 flex flex-wrap gap-2">
+            {Object.entries(statisticGroups).map(([field, label]) => (
+              <button type="button" key={field} aria-pressed={field === group} onClick={() => setGroup(field)}
+                className={`rounded border px-3 py-2 text-sm ${field === group ? "border-orange-400 bg-orange-400/10 text-orange-300" : "border-white/15 text-neutral-300"}`}>
                 {label}
               </button>
             ))}
           </div>
+          {missingCount > 0 && (
+            <p className="mb-3 text-sm text-neutral-400">
+              {group === "studio_id" ? "Ohne Studioangabe" : "Ohne Jahresangabe"}: {missingCount}
+            </p>
+          )}
           {rows.length ? (
             <table className="w-full text-left text-sm">
-              <caption className="sr-only">{castStatisticRoles[role]} nach Anzahl der passenden Filme</caption>
+              <caption className="sr-only">{statisticGroups[group]} nach Anzahl der passenden Filme</caption>
               <thead className="text-neutral-400"><tr>
-                <th scope="col" className="pb-2">{castStatisticRoles[role]}</th>
+                <th scope="col" className="pb-2">{statisticGroups[group]}</th>
                 <th scope="col" className="pb-2 text-right" aria-sort="descending">Filme</th>
               </tr></thead>
               <tbody>{rows.map(({ id, name, count }) => (
@@ -115,7 +126,7 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
               ))}</tbody>
             </table>
           ) : <p className="text-sm text-neutral-400" role="status">{matchingMovies
-            ? `Für die passenden Filme sind keine ${castStatisticRoles[role]} hinterlegt.`
+            ? `Für die passenden Filme sind keine ${statisticGroups[group]} hinterlegt.`
             : "Kein Film passt zu diesen Filtern."}</p>}
         </div>
       </section>
