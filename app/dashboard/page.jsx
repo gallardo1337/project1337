@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { mediaUrl } from "../../lib/mediaUrl.mjs";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import AdminCastStatistics from "./beta/AdminCastStatistics.jsx";
 import AdminBetaOverview from "./beta/AdminBetaOverview.jsx";
 import { ReportedMovies, useMovieReports } from "./beta/MovieReports.jsx";
 import AdminUsageAnalytics from "./beta/AdminUsageAnalytics.jsx";
@@ -66,23 +67,16 @@ const AdminNasLibrary = dynamic(
 
 const TransparentActorUploader = dynamic(() => import("./TransparentActorUploader.jsx"), { ssr: false });
 
-const MOVIE_PAGE_SIZE = 1000;
+const LIBRARY_PAGE_SIZE = 1000;
 
-async function loadAllMovies() {
-  const allMovies = [];
-
-  for (let offset = 0; ; offset += MOVIE_PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("movies")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(offset, offset + MOVIE_PAGE_SIZE - 1);
-
+async function loadAllRows(query) {
+  const rows = [];
+  query.order("id");
+  for (let offset = 0; ; offset += LIBRARY_PAGE_SIZE) {
+    const { data, error } = await query.range(offset, offset + LIBRARY_PAGE_SIZE - 1);
     if (error) throw error;
-
-    allMovies.push(...(data || []));
-    if (!data || data.length < MOVIE_PAGE_SIZE) return allMovies;
+    rows.push(...data);
+    if (data.length < LIBRARY_PAGE_SIZE) return rows;
   }
 }
 
@@ -950,39 +944,33 @@ export function DashboardExperience() {
           });
 
         const [
-          actorsRes,
-          actors2Res,
-          studiosRes,
-          tagsRes,
+          mainActors,
+          supportActors,
+          allStudios,
+          allTags,
           allMovies,
-          resolutionsRes,
+          allResolutions,
           metricsData,
         ] = await Promise.all([
-          supabase.from("actors").select("*").order("name"),
-          supabase.from("actors2").select("*").order("name"),
-          supabase.from("studios").select("*").order("name"),
-          supabase.from("tags").select("*").order("name"),
-          loadAllMovies(),
-          supabase.from("resolutions").select("*").order("name"),
+          loadAllRows(supabase.from("actors").select("*").order("name")),
+          loadAllRows(supabase.from("actors2").select("*").order("name")),
+          loadAllRows(supabase.from("studios").select("*").order("name")),
+          loadAllRows(supabase.from("tags").select("*").order("name")),
+          loadAllRows(supabase.from("movies").select("*").order("created_at", { ascending: false })),
+          loadAllRows(supabase.from("resolutions").select("*").order("name")),
           metricsPromise,
         ]);
 
-        if (actorsRes.error) throw actorsRes.error;
-        if (actors2Res.error) throw actors2Res.error;
-        if (studiosRes.error) throw studiosRes.error;
-        if (tagsRes.error) throw tagsRes.error;
-        if (resolutionsRes.error) throw resolutionsRes.error;
-
-        setHauptdarsteller(actorsRes.data || []);
-        setNebendarsteller(actors2Res.data || []);
-        setStudios(studiosRes.data || []);
-        setTags(tagsRes.data || []);
+        setHauptdarsteller(mainActors);
+        setNebendarsteller(supportActors);
+        setStudios(allStudios);
+        setTags(allTags);
         setFilme(allMovies);
-        setResolutions(resolutionsRes.data || []);
+        setResolutions(allResolutions);
         setMovieMetrics(metricsData);
 
         if (!editingFilmId) {
-          const fullHd = (resolutionsRes.data || []).find(
+          const fullHd = allResolutions.find(
             (r) => r.name === "FullHD"
           );
           if (fullHd && !filmResolutionId) {
@@ -2135,6 +2123,7 @@ export function DashboardExperience() {
     { key: "overview", label: "Übersicht", icon: "overview", section: "overview" },
     { key: "reports", label: `Reports (${movieReports.reports?.length ?? "…"})`, icon: "reports", section: "reports" },
     { key: "analytics", label: "Nutzungsstatistik", icon: "analytics", section: "analytics" },
+    { key: "castStatistics", label: "Besetzungsstatistik", icon: "supportActors", section: "castStatistics" },
     { key: "director", label: "Startseiten-Regisseur", icon: "director", section: "director" },
     { key: "stats", label: "Filmarchiv", icon: "movies", section: "stats", count: filme.length },
     { key: "nas", label: "NAS-Analyse", icon: "nas", section: "nas" },
@@ -2211,6 +2200,12 @@ export function DashboardExperience() {
           eyebrow: "Beta Usage Intelligence",
           title: "Nutzungsstatistik",
           description: "Webseite und Apple TV getrennt auswerten – anonym und ab Aktivierung.",
+        }
+      : activeFilmSection === "castStatistics"
+      ? {
+          eyebrow: "Filmarchiv",
+          title: "Besetzungsstatistik",
+          description: "Wer hat wie oft mitgespielt? Kombiniere Filter und vergleiche die Besetzung der passenden Filme.",
         }
       : activeFilmSection === "updates"
       ? {
@@ -3019,6 +3014,17 @@ export function DashboardExperience() {
                   ) : null}
 
                   {activeFilmSection === "analytics" ? <AdminUsageAnalytics /> : null}
+
+                  {activeFilmSection === "castStatistics" && (
+                    <AdminCastStatistics
+                      movies={filme}
+                      mainActors={hauptdarsteller}
+                      supportActors={nebendarsteller}
+                      tags={tags}
+                      studios={studios}
+                      resolutions={resolutions}
+                    />
+                  )}
 
                   {activeFilmSection === "updates" ? (
                     <PlanetSuzyUpdates
