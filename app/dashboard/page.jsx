@@ -86,6 +86,11 @@ async function loadAllRows(query) {
 
 const CHANGELOG = [
   {
+    version: "2.9.1",
+    date: "2026-12-06",
+    items: ["Die Jahresauswertung zeigt für jedes Erscheinungsjahr einen horizontalen Balken mit der Anzahl der passenden Filme. Das häufigste Jahr steht oben."],
+  },
+  {
     version: "2.9.0",
     date: "2026-12-06",
     items: [

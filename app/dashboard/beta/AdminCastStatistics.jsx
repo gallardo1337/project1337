@@ -19,6 +19,7 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
     () => rankMovies(catalog.movies, options, group, filters),
     [catalog, options, group, filters]
   );
+  const showYearChart = group === "year";
   const missingCount = group === "studio_id" || group === "year"
     ? matchingMovies - rows.reduce((total, row) => total + row.count, 0)
     : 0;
@@ -94,7 +95,7 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
         <div className="adminPanelHeading">
           <div>
             <span aria-live="polite">{matchingMovies} {matchingMovies === 1 ? "passender Film" : "passende Filme"}</span>
-            <h2>Rangliste nach Filmzahl</h2>
+            <h2>{showYearChart ? "Filme nach Erscheinungsjahr" : "Rangliste nach Filmzahl"}</h2>
           </div>
         </div>
         <div className="p-4 md:p-6">
@@ -120,7 +121,17 @@ export default function AdminCastStatistics({ movies, mainActors, supportActors,
               </tr></thead>
               <tbody>{rows.map(({ id, name, count }) => (
                 <tr key={id} className="border-t border-white/10">
-                  <th scope="row" className="py-2 font-normal">{name}</th>
+                  <th scope="row" className={showYearChart ? "w-full py-2 pr-4 font-normal" : "py-2 font-normal"}>
+                    {showYearChart ? (
+                      <div className="flex items-center gap-3">
+                        <span className="min-w-[4ch] tabular-nums">{name}</span>
+                        <div aria-hidden="true" className="h-3 flex-1 overflow-hidden rounded-sm bg-neutral-800">
+                          <div className="h-full rounded-sm bg-orange-400"
+                            style={{ width: `${100 * count / rows[0].count}%` }} />
+                        </div>
+                      </div>
+                    ) : name}
+                  </th>
                   <td className="py-2 text-right font-semibold tabular-nums">{count}</td>
                 </tr>
               ))}</tbody>
