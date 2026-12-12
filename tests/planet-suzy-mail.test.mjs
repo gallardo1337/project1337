@@ -81,6 +81,13 @@ test("rejects foreign senders and ignores forged results below the receiving MX 
   await receiveMail(envelope({ content: "Ordinary email " + link }), config, assert.fail);
 });
 
+test("never follows redirects with the import key in the Workers runtime", async () => {
+  await assert.rejects(receiveMail(envelope(), config, async (_target, options) => {
+    assert.equal(options.redirect, "manual");
+    return Response.redirect("https://example.org/", 307);
+  }), /HTTP 307/);
+});
+
 test("propagates a failed import so the sending server can retry", async () => {
   await assert.rejects(receiveMail(envelope({ sender: "webmaster@planetsuzy.org" }), config,
     async () => new Response(null, { status: 503 })), /503/);

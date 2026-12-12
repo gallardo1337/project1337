@@ -45,7 +45,8 @@ export async function receiveMail(message, env, request = fetch) {
     new TextEncoder().encode([env.INBOUND_ADDRESS, sender, threadId, identity].join("\n")));
   const messageHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   const response = await request(env.IMPORT_URL, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+    // Workerd supports manual redirects. Reject 3xx below without forwarding the key.
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(15000),
     headers: { Authorization: "Bearer " + env.PLANET_MAIL_IMPORT_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ threadId, messageHash, receivedAt: new Date().toISOString() }),
   });
