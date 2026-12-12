@@ -3044,15 +3044,13 @@ export function DashboardExperience() {
                     />
                   )}
 
-                  {activeFilmSection === "updates" ? (
-                    <PlanetSuzyUpdates
-                      actors={hauptdarsteller}
-                      visible={activeFilmSection === "updates"}
-                      enabled={loggedIn && sessionChecked && !loading}
-                      onUnreadCountChange={setPlanetUpdatesUnread}
-                      onUnauthorized={handleSessionExpired}
-                    />
-                  ) : null}
+                  <PlanetSuzyUpdates
+                    actors={hauptdarsteller}
+                    visible={activeFilmSection === "updates"}
+                    enabled={loggedIn && sessionChecked && !loading}
+                    onUnreadCountChange={setPlanetUpdatesUnread}
+                    onUnauthorized={handleSessionExpired}
+                  />
 
                   {activeFilmSection === "nas" ? (
                     <AdminNasLibrary

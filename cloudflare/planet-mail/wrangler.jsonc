@@ -1,0 +1,11 @@
+{
+  "name": "my1337-planet-mail-beta",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "INBOUND_ADDRESS": "planet@updates.my1337.de",
+    "IMPORT_URL": "https://beta.my1337.de/api/planet-updates/mail"
+  }
+}

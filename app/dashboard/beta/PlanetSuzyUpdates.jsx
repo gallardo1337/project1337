@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import { planetThreadId } from "../../../lib/planetSuzyMail.mjs";
 import {
   hasUnreadPost,
   markPostsRead,
@@ -47,10 +48,13 @@ export default function PlanetSuzyUpdates({
   onUnauthorized,
 }) {
   const actorList = useMemo(
-    () => [...actors].sort((a, b) => a.name.localeCompare(b.name, "de")),
+    () => actors.map(actor => ({ ...actor, threadId: planetThreadId(actor.planetsuzy_url) })),
     [actors]
   );
   const [states, setStates] = useState({});
+  const [mailThreads, setMailThreads] = useState({});
+  const [mailError, setMailError] = useState(null);
+  const mailVersion = useRef(0);
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState(null);
   const [favoriteError, setFavoriteError] = useState(null);
@@ -64,6 +68,32 @@ export default function PlanetSuzyUpdates({
   useEffect(() => {
     unauthorizedRef.current = onUnauthorized;
   }, [onUnauthorized]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    let timer;
+    const refresh = async () => {
+      const version = mailVersion.current;
+      try {
+        const response = await fetch("/api/planet-updates/mail", { cache: "no-store" });
+        if (!active) return;
+        if (response.status === 401) return unauthorizedRef.current?.();
+        if (!response.ok) throw new Error();
+        const { threads } = await response.json();
+        if (active && version === mailVersion.current) {
+          setMailThreads(threads);
+          setMailError(null);
+        }
+      } catch {
+        if (active) setMailError("Abo-Meldungen konnten nicht aktualisiert werden.");
+      } finally {
+        if (active) timer = setTimeout(refresh, 60000);
+      }
+    };
+    refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [enabled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -131,7 +161,7 @@ export default function PlanetSuzyUpdates({
     };
     loadStates();
     return () => { cancelled = true; };
-  }, []);
+  }, [visible]);
 
   const saveActorState = useCallback(async (actorId, nextState) => {
     const nextStates = { ...statesRef.current, [actorId]: nextState };
@@ -160,12 +190,10 @@ export default function PlanetSuzyUpdates({
 
   useEffect(() => {
     if (!storageReady) return;
-    const actorIds = new Set(actorList.map((actor) => actor.id));
-    const unreadCount = Object.entries(states).filter(
-      ([actorId, state]) => actorIds.has(actorId) && hasUnreadPost(state)
-    ).length;
+    const unreadCount = actorList.filter(actor => hasUnreadPost(states[actor.id]) ||
+      mailThreads[actor.threadId]?.unreadThrough).length;
     onUnreadCountChange?.(unreadCount);
-  }, [actorList, onUnreadCountChange, states, storageReady]);
+  }, [actorList, mailThreads, onUnreadCountChange, states, storageReady]);
 
   const checkActor = useCallback(
     async (actorId) => {
@@ -222,12 +250,27 @@ export default function PlanetSuzyUpdates({
   );
 
   const markRead = useCallback(
-    (actorId) => {
-      const previous = statesRef.current[actorId];
-      if (!previous) return;
-      saveActorState(actorId, markPostsRead(previous)).catch(() => {});
+    async (actor) => {
+      const previous = statesRef.current[actor.id];
+      if (hasUnreadPost(previous)) saveActorState(actor.id, markPostsRead(previous)).catch(() => {});
+      const { threadId } = actor;
+      const through = mailThreads[threadId]?.unreadThrough;
+      if (!through) return;
+      try {
+        const response = await fetch("/api/planet-updates/mail", {
+          method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ threadId, through }),
+        });
+        if (response.status === 401) return unauthorizedRef.current?.();
+        if (!response.ok) throw new Error();
+        mailVersion.current++;
+        setMailThreads(current => current[threadId]?.unreadThrough === through
+          ? { ...current, [threadId]: { ...current[threadId], unreadThrough: null } } : current);
+      } catch {
+        setMailError("Lesestatus der Abo-Meldung konnte nicht gespeichert werden.");
+      }
     },
-    [saveActorState]
+    [mailThreads, saveActorState]
   );
 
   const toggleFavorite = useCallback(async (actorId, currentValue) => {
@@ -261,13 +304,16 @@ export default function PlanetSuzyUpdates({
     () => [...actorList].sort((a, b) => {
       const aFavorite = favoriteOverrides[a.id] ?? Boolean(a.planet_suzy_update_favorite);
       const bFavorite = favoriteOverrides[b.id] ?? Boolean(b.planet_suzy_update_favorite);
-      const aCheckedAt = Number(states[a.id]?.checkedAt || 0);
-      const bCheckedAt = Number(states[b.id]?.checkedAt || 0);
-      return bCheckedAt - aCheckedAt ||
+      const aMail = mailThreads[a.threadId];
+      const bMail = mailThreads[b.threadId];
+      const aCheckedAt = Math.max(Number(states[a.id]?.checkedAt || 0), Date.parse(aMail?.receivedAt) || 0);
+      const bCheckedAt = Math.max(Number(states[b.id]?.checkedAt || 0), Date.parse(bMail?.receivedAt) || 0);
+      return Number(Boolean(bMail?.unreadThrough)) - Number(Boolean(aMail?.unreadThrough)) ||
+        bCheckedAt - aCheckedAt ||
         Number(bFavorite) - Number(aFavorite) ||
         a.name.localeCompare(b.name, "de");
     }),
-    [actorList, favoriteOverrides, states]
+    [actorList, favoriteOverrides, mailThreads, states]
   );
 
   if (!visible) return null;
@@ -279,9 +325,7 @@ export default function PlanetSuzyUpdates({
           <span className={styles.eyebrow}>THREAD MONITOR</span>
           <h2 id="planet-updates-title">Update</h2>
           <p>
-            Hauptdarsteller und ihre PlanetSuzy-Threads. Neue Beitrags-IDs werden
-            markiert; gelöschte Beiträge setzen den gespeicherten Höchststand
-            nicht zurück.
+            Neue Antworten werden über PlanetSuzy-Abo-Mails oder die direkte Thread-Prüfung erkannt.
           </p>
         </div>
         <div className={styles.polling}>
@@ -298,10 +342,12 @@ export default function PlanetSuzyUpdates({
         <>
         {storageError ? <div className={styles.error} role="alert">{storageError}</div> : null}
         {favoriteError ? <div className={styles.error} role="alert">{favoriteError}</div> : null}
+        {mailError ? <div className={styles.error} role="alert">{mailError}</div> : null}
         <div className={styles.list}>
           {sortedActorList.map((actor) => {
             const state = states[actor.id];
-            const unread = hasUnreadPost(state);
+            const mail = mailThreads[actor.threadId];
+            const unread = hasUnreadPost(state) || Boolean(mail?.unreadThrough);
             const checking = checkingIds.includes(actor.id);
             const linked = Boolean(actor.planetsuzy_url);
             const favorite = favoriteOverrides[actor.id] ?? Boolean(actor.planet_suzy_update_favorite);
@@ -328,7 +374,7 @@ export default function PlanetSuzyUpdates({
                         href={actor.planetsuzy_url}
                         target="_blank"
                         rel="noreferrer"
-                        onClick={() => markRead(actor.id)}
+                        onClick={() => markRead(actor)}
                       >
                         PlanetSuzy-Thread <span aria-hidden="true">↗</span>
                       </a>
@@ -343,20 +389,23 @@ export default function PlanetSuzyUpdates({
                     <span className={styles.newBadge}>
                       <span aria-hidden="true">!</span> Neuer Beitrag
                     </span>
+                  ) : mail ? (
+                    <span className={styles.postId}>Abo-Meldung gelesen</span>
                   ) : state?.maxPostId ? (
                     <span className={styles.postId}>{"Beitrag #" + state.maxPostId}</span>
                   ) : (
                     <span className={styles.waiting}>Noch kein Prüfstand</span>
                   )}
-                  {state?.error ? (
+                  {mail ? <span className={styles.checkedAt}>Abo-Mail vom {new Date(mail.receivedAt).toLocaleString("de-DE")}</span> : null}
+                  {state?.error && !mail?.unreadThrough ? (
                     <span className={styles.error} title={state.error}>
                       {state.error}
                     </span>
-                  ) : (
+                  ) : state?.checkedAt || !mail ? (
                     <span className={styles.checkedAt}>
                       {formatCheckedAt(state?.checkedAt)}
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
                 <div className={styles.actions}>
@@ -377,7 +426,7 @@ export default function PlanetSuzyUpdates({
                       target="_blank"
                       rel="noreferrer"
                       className={styles.readButton}
-                      onClick={() => markRead(actor.id)}
+                      onClick={() => markRead(actor)}
                     >
                       Öffnen <span aria-hidden="true">↗</span>
                     </a>
