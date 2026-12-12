@@ -86,6 +86,14 @@ async function loadAllRows(query) {
 
 const CHANGELOG = [
   {
+    version: "2.9.4",
+    date: "2026-12-12",
+    items: [
+      "Unter „Update“ zählen auch PlanetSuzy-Threads ohne zugeordnetes Profil. Du kannst sie über die Thread-Nummer und den Eingangszeitpunkt der Abo-Mail erkennen und direkt öffnen.",
+      "Sobald ein Profil denselben Thread verlinkt, erscheint die Meldung dort. Der Lesestatus bleibt erhalten.",
+    ],
+  },
+  {
     version: "2.9.3",
     date: "2026-12-12",
     items: [
@@ -2155,7 +2163,7 @@ export function DashboardExperience() {
     { key: "stats", label: "Filmarchiv", icon: "movies", section: "stats", count: filme.length },
     { key: "nas", label: "NAS-Analyse", icon: "nas", section: "nas" },
     { key: "health", label: "Medienprüfung", icon: "health", section: "health" },
-    { key: "updates", label: "Update", icon: "updates", section: "updates", count: planetUpdatesUnread },
+    { key: "updates", label: `Update (${planetUpdatesUnread})`, icon: "updates", section: "updates" },
     { key: "thumbnails", label: "Thumbnail Studio", icon: "thumbnail", section: "thumbnails" },
     { key: "new", label: editingFilmId ? "Film bearbeiten" : "Film hinzufügen", icon: "add", section: "new" },
     { key: "mainActors", label: "Hauptdarsteller", icon: "mainActors", section: "meta", meta: "mainActors", count: hauptdarsteller.length },
