@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { planetThreadId } from "../../../lib/planetSuzyMail.mjs";
+import { planetUpdateRows } from "../../../lib/planetSuzyMail.mjs";
 import styles from "./PlanetSuzyUpdates.module.css";
 
 function ActorPortrait({ src }) {
@@ -30,11 +30,11 @@ export default function PlanetSuzyUpdates({
   onUnreadCountChange,
   onUnauthorized,
 }) {
-  const actorList = useMemo(
-    () => actors.map(actor => ({ ...actor, threadId: planetThreadId(actor.planetsuzy_url) })),
-    [actors]
-  );
   const [mailThreads, setMailThreads] = useState(null);
+  const { rows: actorList, unreadCount } = useMemo(
+    () => planetUpdateRows(actors, mailThreads),
+    [actors, mailThreads]
+  );
   const [mailError, setMailError] = useState(null);
   const mailVersion = useRef(0);
   const [favoriteError, setFavoriteError] = useState(null);
@@ -73,10 +73,8 @@ export default function PlanetSuzyUpdates({
   }, [enabled]);
 
   useEffect(() => {
-    if (!mailThreads) return;
-    const unreadCount = actorList.filter(actor => mailThreads[actor.threadId]?.unreadThrough).length;
-    onUnreadCountChange?.(unreadCount);
-  }, [actorList, mailThreads, onUnreadCountChange]);
+    if (mailThreads) onUnreadCountChange?.(unreadCount);
+  }, [mailThreads, onUnreadCountChange, unreadCount]);
 
   const markRead = useCallback(
     async (actor) => {
@@ -156,7 +154,7 @@ export default function PlanetSuzyUpdates({
       {!mailThreads && !mailError ? (
         <div className={styles.empty}>Abo-Meldungen werden geladen…</div>
       ) : actorList.length === 0 ? (
-        <div className={styles.empty}>Keine Hauptdarsteller vorhanden.</div>
+        <div className={styles.empty}>Noch keine Profile oder Abo-Meldungen vorhanden.</div>
       ) : (
         <div className={styles.list}>
           {sortedActorList.map((actor) => {
@@ -180,6 +178,7 @@ export default function PlanetSuzyUpdates({
                   <div className={styles.actorInfo}>
                     <div className={styles.actorName}>
                       <strong>{actor.name}</strong>
+                      {actor.withoutProfile ? <span className={styles.noLink}>Ohne Profil</span> : null}
                       {favorite ? <span className={styles.favoriteLabel}>Favorit</span> : null}
                     </div>
                     {linked ? (
@@ -215,17 +214,19 @@ export default function PlanetSuzyUpdates({
                 </div>
 
                 <div className={styles.actions}>
-                  <button
-                    type="button"
-                    className={favorite ? styles.favoriteButton + " " + styles.favoriteActive : styles.favoriteButton}
-                    onClick={() => toggleFavorite(actor.id, favorite)}
-                    disabled={savingFavorite}
-                    aria-label={favorite ? `${actor.name} aus Favoriten entfernen` : `${actor.name} als Favorit markieren`}
-                    aria-pressed={favorite}
-                    title={favorite ? "Aus Favoriten entfernen" : "Als Favorit markieren"}
-                  >
-                    {favorite ? "★" : "☆"}
-                  </button>
+                  {!actor.withoutProfile ? (
+                    <button
+                      type="button"
+                      className={favorite ? styles.favoriteButton + " " + styles.favoriteActive : styles.favoriteButton}
+                      onClick={() => toggleFavorite(actor.id, favorite)}
+                      disabled={savingFavorite}
+                      aria-label={favorite ? `${actor.name} aus Favoriten entfernen` : `${actor.name} als Favorit markieren`}
+                      aria-pressed={favorite}
+                      title={favorite ? "Aus Favoriten entfernen" : "Als Favorit markieren"}
+                    >
+                      {favorite ? "★" : "☆"}
+                    </button>
+                  ) : null}
                   {unread ? (
                     <a
                       href={actor.planetsuzy_url}

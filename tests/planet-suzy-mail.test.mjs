@@ -1,9 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { notificationThreadId, planetThreadId } from "../lib/planetSuzyMail.mjs";
+import { notificationThreadId, planetThreadId, planetUpdateRows } from "../lib/planetSuzyMail.mjs";
 import { receiveMail } from "../cloudflare/planet-mail/worker.mjs";
 
 const link = "http://planetsuzy.org/showthread.php?t=359640&goto=newpost";
+
+test("counts all seven notifications even if only five threads have profiles", () => {
+  const actors = [1, 2, 3, 4, 5].map(id => ({
+    id, name: "Profile " + id, planetsuzy_url: "https://planetsuzy.org/t" + id + "-p9999-test.html",
+  }));
+  const mail = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(id => [id, { unreadThrough: String(id) }]));
+  const { rows, unreadCount } = planetUpdateRows(actors, mail);
+  assert.equal(unreadCount, 7);
+  assert.equal(rows.length, 7);
+  assert.deepEqual(rows.filter(row => row.withoutProfile).map(row => row.threadId), ["6", "7"]);
+  assert.equal(rows[5].planetsuzy_url, "https://www.planetsuzy.org/showthread.php?t=6&goto=newpost");
+  mail[6].unreadThrough = null;
+  const linked = planetUpdateRows([...actors, { id: 8, planetsuzy_url: rows[5].planetsuzy_url }], mail);
+  assert.equal(linked.unreadCount, 6);
+  assert.deepEqual(linked.rows.filter(row => row.threadId === "6").map(row => row.id), [8]);
+});
+
+test("shows mail without any profiles, ignores invalid IDs and counts shared threads once", () => {
+  const mail = { "359640": { unreadThrough: "8" }, "9&foo": { unreadThrough: "9" } };
+  assert.equal(planetUpdateRows([], mail).rows.length, 1);
+  const actors = [1, 2].map(id => ({ id, planetsuzy_url: link }));
+  assert.equal(planetUpdateRows(actors, mail).unreadCount, 1);
+  assert.equal(planetUpdateRows(actors, null).unreadCount, 0);
+});
+
 function mailBody(url) {
   return "Someone has just replied to a thread you have subscribed to entitled - Test - in the forum.\n\n" +
     "This thread is located at:\n" + url + "\n\nHere is the message that has just been posted:\n" +
