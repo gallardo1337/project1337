@@ -72,9 +72,7 @@ test("PlanetSuzy-Favoriten sind sitzungsgeschützt und werden gespeichert", asyn
   assert.match(route, /await hasLibrarySession\(\)/);
   assert.match(route, /typeof body\?\.favorite !== "boolean"/);
   assert.match(route, /planet_suzy_update_favorite: body\.favorite/);
-  assert.match(migration, /interval '60 minutes'/);
-  assert.match(migration, /interval '24 hours'/);
-  assert.match(migration, /order by actor\.planet_suzy_update_favorite desc/);
+  assert.match(migration, /add column if not exists planet_suzy_update_favorite boolean/i);
 });
 
 test("Update-Liste verwendet Cast-Bilder und Favoriten-Schalter", async () => {
@@ -94,7 +92,11 @@ test("Update-Liste verwendet Cast-Bilder und Favoriten-Schalter", async () => {
   assert.match(component, /from "next\/image"/);
   assert.match(component, /quality=\{95\}/);
   assert.match(component, /planet_suzy_update_favorite/);
-  assert.match(component, /Favoriten stündlich · übrige täglich oder manuell/);
+  assert.doesNotMatch(component, /stündlich|täglich|häufiger prüfen|regelmäßige Prüfungen/);
+  assert.match(component, /Direkte Thread-Prüfung nur manuell/);
+  assert.match(component, /PlanetSuzy-Abo-Mails/);
+  assert.match(component, /onClick=\{\(\) => checkActor\(actor\.id\)\}/);
+  assert.equal(component.match(/\bcheckActor\(/g)?.length, 1);
   assert.match(component, /\/api\/planet-updates\/favorite/);
   assert.match(component, /bCheckedAt - aCheckedAt/);
   assert.match(styles, /\.avatar \{[^}]*width:\s*60px;[^}]*height:\s*82px;/s);

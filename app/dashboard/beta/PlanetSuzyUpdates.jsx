@@ -325,12 +325,12 @@ export default function PlanetSuzyUpdates({
           <span className={styles.eyebrow}>THREAD MONITOR</span>
           <h2 id="planet-updates-title">Update</h2>
           <p>
-            Neue Antworten werden über PlanetSuzy-Abo-Mails oder die direkte Thread-Prüfung erkannt.
+            Neue Antworten werden über PlanetSuzy-Abo-Mails gemeldet.
           </p>
         </div>
         <div className={styles.polling}>
           <span className={styles.pulse} />
-          Favoriten stündlich · übrige täglich oder manuell
+          Direkte Thread-Prüfung nur manuell
         </div>
       </div>
 
@@ -414,9 +414,9 @@ export default function PlanetSuzyUpdates({
                     className={favorite ? styles.favoriteButton + " " + styles.favoriteActive : styles.favoriteButton}
                     onClick={() => toggleFavorite(actor.id, favorite)}
                     disabled={savingFavorite}
-                    aria-label={favorite ? `${actor.name} nicht mehr priorisieren` : `${actor.name} für regelmäßige Prüfungen priorisieren`}
+                    aria-label={favorite ? `${actor.name} aus Favoriten entfernen` : `${actor.name} als Favorit markieren`}
                     aria-pressed={favorite}
-                    title={favorite ? "Aus Favoriten entfernen" : "Als Favorit markieren – häufiger prüfen"}
+                    title={favorite ? "Aus Favoriten entfernen" : "Als Favorit markieren"}
                   >
                     {favorite ? "★" : "☆"}
                   </button>
