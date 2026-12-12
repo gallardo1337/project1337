@@ -86,6 +86,15 @@ async function loadAllRows(query) {
 
 const CHANGELOG = [
   {
+    version: "2.9.3",
+    date: "2026-12-12",
+    items: [
+      "Unter „Update“ erscheinen neue Antworten aus PlanetSuzy-Abo-Mails. Ungelesene Threads stehen oben und werden beim Öffnen auf allen Geräten als gelesen markiert.",
+      "Die stündlichen und täglichen Direktprüfungen sowie „Jetzt prüfen“ entfallen. Alte Fehlermeldungen zur Beitrags-ID werden nicht mehr angezeigt.",
+      "Favoriten bleiben erhalten. PlanetSuzy verschickt nach einer Meldung erst wieder Benachrichtigungen, wenn du das Forum erneut besuchst.",
+    ],
+  },
+  {
     version: "2.9.2",
     date: "2026-12-06",
     items: ["Die Jahresauswertung zeigt senkrechte Säulen. Auf der Zeitachse stehen die Erscheinungsjahre von links nach rechts, vom ältesten bis zum neuesten. Jahre dazwischen ohne Treffer erscheinen mit 0 Filmen."],
