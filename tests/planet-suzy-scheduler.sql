@@ -7,6 +7,14 @@ declare
   v_claimed uuid;
   v_count integer;
 begin
+  if exists (
+    select 1 from cron.job
+     where active and (jobname = 'planet-suzy-background-check'
+                       or command like '%/functions/v1/planet-suzy-background-check%')
+  ) then
+    raise exception 'Automatic PlanetSuzy thread checks must stay disabled';
+  end if;
+
   -- A long-overdue daily actor must beat a recently-due favorite.
   with actors(name, favorite, checked_at) as (
     values
