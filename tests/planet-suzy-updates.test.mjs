@@ -92,13 +92,23 @@ test("Update-Liste verwendet Cast-Bilder und Favoriten-Schalter", async () => {
   assert.match(component, /from "next\/image"/);
   assert.match(component, /quality=\{95\}/);
   assert.match(component, /planet_suzy_update_favorite/);
-  assert.doesNotMatch(component, /stündlich|täglich|häufiger prüfen|regelmäßige Prüfungen/);
-  assert.match(component, /Direkte Thread-Prüfung nur manuell/);
-  assert.match(component, /PlanetSuzy-Abo-Mails/);
-  assert.match(component, /onClick=\{\(\) => checkActor\(actor\.id\)\}/);
-  assert.equal(component.match(/\bcheckActor\(/g)?.length, 1);
   assert.match(component, /\/api\/planet-updates\/favorite/);
-  assert.match(component, /bCheckedAt - aCheckedAt/);
   assert.match(styles, /\.avatar \{[^}]*width:\s*60px;[^}]*height:\s*82px;/s);
   assert.doesNotMatch(styles, /\.avatar \{[^}]*border-radius:\s*50%/s);
+});
+
+test("Update-Liste zeigt nur Abo-Meldungen und keine alten Prüffehler", async () => {
+  const component = await readFile(
+    new URL("../app/dashboard/beta/PlanetSuzyUpdates.jsx", import.meta.url),
+    "utf8"
+  );
+  assert.doesNotMatch(component, /planet-updates\/(state|check)|localStorage|hasUnreadPost|maxPostId/);
+  assert.doesNotMatch(component, /Beitrags-ID|Jetzt prüfen|Thread-Prüfung|Prüfstand|stündlich|täglich/);
+  assert.match(component, /\/api\/planet-updates\/mail/);
+  assert.match(component, /Noch keine Abo-Mail/);
+  assert.match(component, /Abo-Meldung gelesen/);
+  assert.match(component, /Neuer Beitrag/);
+  assert.match(component, /unreadThrough/);
+  assert.match(component, /method: "PATCH"/);
+  assert.match(component, /onClick=\{\(\) => markRead\(actor\)\}/);
 });
