@@ -91,6 +91,15 @@ async function loadAllMovies() {
 
 const CHANGELOG = [
   {
+    version: "2.8.4",
+    date: "2026-12-12",
+    items: [
+      "Unter „Update“ erscheinen neue Antworten aus PlanetSuzy-Abo-Mails. Ungelesene Threads stehen oben und werden beim Öffnen auf allen Geräten als gelesen markiert.",
+      "Die stündlichen und täglichen Direktprüfungen sowie „Jetzt prüfen“ entfallen. Alte Fehlermeldungen zur Beitrags-ID werden nicht mehr angezeigt.",
+      "Favoriten bleiben erhalten. PlanetSuzy verschickt nach einer Meldung erst wieder Benachrichtigungen, wenn du das Forum erneut besuchst.",
+    ],
+  },
+  {
     version: "2.8.3",
     date: "2026-11-08",
     items: ["Herkunftsländer zählen eindeutige Besucher pro Land und Zeitraum statt einzelner Ereignisse; wiederholte App- und Filmaufrufe erhöhen die Besucherzahl nicht"],
@@ -3002,15 +3011,13 @@ export function DashboardExperience() {
 
                   {activeFilmSection === "analytics" ? <AdminUsageAnalytics /> : null}
 
-                  {activeFilmSection === "updates" ? (
-                    <PlanetSuzyUpdates
-                      actors={hauptdarsteller}
-                      visible={activeFilmSection === "updates"}
-                      enabled={loggedIn && sessionChecked && !loading}
-                      onUnreadCountChange={setPlanetUpdatesUnread}
-                      onUnauthorized={handleSessionExpired}
-                    />
-                  ) : null}
+                  <PlanetSuzyUpdates
+                    actors={hauptdarsteller}
+                    visible={activeFilmSection === "updates"}
+                    enabled={loggedIn && sessionChecked && !loading}
+                    onUnreadCountChange={setPlanetUpdatesUnread}
+                    onUnauthorized={handleSessionExpired}
+                  />
 
                   {activeFilmSection === "nas" ? (
                     <AdminNasLibrary

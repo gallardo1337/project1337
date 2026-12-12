@@ -11,10 +11,6 @@
 }
 
 .intro {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
   padding: 3px 2px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -42,28 +38,6 @@
   color: #a1a1aa;
   font-size: 13px;
   line-height: 1.65;
-}
-
-.polling {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 12px;
-  border: 1px solid rgba(229, 9, 20, 0.22);
-  border-radius: 999px;
-  background: rgba(229, 9, 20, 0.07);
-  color: #fed7aa;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.pulse {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ff6b76;
-  box-shadow: 0 0 12px rgba(238, 64, 83, 0.8);
 }
 
 .list {
@@ -196,14 +170,14 @@
   box-shadow: 0 3px 14px rgba(229, 9, 20, 0.25);
 }
 
-.postId,
+.readStatus,
 .waiting,
-.checkedAt {
+.receivedAt {
   color: #a1a1aa;
   font-size: 11px;
 }
 
-.postId {
+.readStatus {
   color: #d4d4d8;
   font-variant-numeric: tabular-nums;
 }
@@ -258,7 +232,6 @@
   opacity: 0.55;
 }
 
-.checkButton,
 .readButton {
   min-height: 34px;
   padding: 0 11px;
@@ -269,26 +242,6 @@
     color 160ms ease,
     border-color 160ms ease,
     background 160ms ease;
-}
-
-.checkButton {
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: rgba(255, 255, 255, 0.035);
-  color: #d4d4d8;
-}
-
-.checkButton:hover:not(:disabled) {
-  border-color: rgba(229, 9, 20, 0.45);
-  background: rgba(229, 9, 20, 0.1);
-  color: #fed7aa;
-}
-
-.checkButton:disabled {
-  cursor: wait;
-  opacity: 0.55;
-}
-
-.readButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -326,16 +279,6 @@
     border-radius: 20px;
   }
 
-  .intro {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 13px;
-  }
-
-  .polling {
-    white-space: normal;
-  }
-
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 11px 8px;
@@ -354,7 +297,6 @@
     grid-row: 2;
   }
 
-  .checkButton,
   .readButton {
     padding: 0 8px;
     font-size: 10px;
