@@ -91,6 +91,14 @@ async function loadAllMovies() {
 
 const CHANGELOG = [
   {
+    version: "2.8.6",
+    date: "2026-12-13",
+    items: [
+      "Auf breiten Bildschirmen stehen das Formular für neue Hauptdarsteller und die Liste vorhandener Profile wieder nebeneinander.",
+      "Die Liste zeigt das hochgeladene Cast-Bild vollständig an. Fehlt es, bleibt das bisherige Profilbild sichtbar.",
+    ],
+  },
+  {
     version: "2.8.5",
     date: "2026-12-12",
     items: [
@@ -3784,7 +3792,7 @@ export function DashboardExperience() {
                       </div>
 
                       {activeMetaSection === "mainActors" && (
-                        <div className="grid gap-5 xl:grid-cols-[minmax(360px,0.9fr),minmax(0,1.35fr)]">
+                        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.35fr)]">
                           <form
                             onSubmit={handleAddActor}
                             className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950/95 p-5"
@@ -3985,11 +3993,11 @@ export function DashboardExperience() {
                                   ) : (
                                     <div className="flex flex-wrap items-center justify-between gap-3">
                                       <div className="flex min-w-0 items-center gap-3">
-                                        {a.profile_image ? (
+                                        {a.cast_image || a.profile_image ? (
                                           <img
-                                            src={a.profile_image}
+                                            src={a.cast_image || a.profile_image}
                                             alt={a.name}
-                                            className="h-10 w-10 rounded-lg border border-neutral-800 object-cover"
+                                            className={`h-10 w-10 rounded-lg border border-neutral-800 ${a.cast_image ? "object-contain" : "object-cover"}`}
                                             loading="lazy"
                                           />
                                         ) : (
