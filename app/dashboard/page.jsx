@@ -86,6 +86,14 @@ async function loadAllRows(query) {
 
 const CHANGELOG = [
   {
+    version: "2.9.5",
+    date: "2026-12-13",
+    items: [
+      "My1337 kann PlanetSuzy-Abo-Mails direkt empfangen. Die Outlook-Regel ist dafür nicht mehr nötig.",
+      "Bestätigungen und andere Kontomails von PlanetSuzy gehen an das verifizierte Postfach. Sie erscheinen nicht unter „Update“.",
+    ],
+  },
+  {
     version: "2.9.4",
     date: "2026-12-12",
     items: [

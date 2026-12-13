@@ -71,10 +71,63 @@ function envelope({ sender = config.OUTLOOK_MAILBOX, auth = "mx.cloudflare.net; 
     "", Buffer.from(content).toString("base64"),
   ].join("\r\n");
   return {
-    to: config.INBOUND_ADDRESS, rawSize: raw.length, raw: new Response(raw).body,
+    from: sender, to: config.INBOUND_ADDRESS, rawSize: raw.length, raw: new Response(raw).body,
     setReject(reason) { this.rejection = reason; },
   };
 }
+
+test("direct forum subscriptions require aligned authentication with or without a DMARC policy", async () => {
+  for (const result of ["dmarc=pass", "spf=pass; dmarc=none", "dkim=pass header.d=planetsuzy.org"]) {
+    const message = envelope({ sender: "webmaster@planetsuzy.org", auth: "mx.cloudflare.net; " + result });
+    if (result.startsWith("dkim")) message.from = "mail@example.net";
+    let imported;
+    await receiveMail(message, config, async (_, options) => {
+      imported = JSON.parse(options.body);
+      return Response.json({ ok: true });
+    });
+    assert.equal(imported.threadId, "359640");
+    assert.deepEqual(Object.keys(imported).sort(), ["messageHash", "receivedAt", "threadId"]);
+  }
+});
+
+test("only authenticated forum account mail goes to the verified mailbox, never to the import API", async () => {
+  for (const sender of ["webmaster@planetsuzy.org", "accounts@planetsuzy.org"]) {
+    const message = envelope({ sender, auth: "mx.cloudflare.net; spf=pass; dmarc=none",
+      content: "Confirm your address. " + link });
+    const forwards = [];
+    message.forward = async to => forwards.push(to);
+    await receiveMail(message, config, assert.fail);
+    assert.deepEqual(forwards, [config.OUTLOOK_MAILBOX]);
+  }
+  const failure = envelope({ sender: "webmaster@planetsuzy.org", content: "Password reset" });
+  failure.forward = async () => { throw new Error("Cannot deliver"); };
+  await assert.rejects(receiveMail(failure, config, assert.fail), /Cannot deliver/);
+});
+
+test("no Outlook loops, spoofed domains, unaligned results or failed DMARC fallback", async () => {
+  const forwarded = envelope({ content: "A non-subscription from Outlook" });
+  forwarded.forward = assert.fail;
+  await receiveMail(forwarded, config, assert.fail);
+  for (const [result, from] of [
+    ["spf=pass; dmarc=fail"], ["spf=pass; dmarc=none; dmarc=pass"],
+    ["spf=pass", "mail@example.org"], ["dkim=pass header.d=planetsuzy.org.example.org"],
+    ["dkim=pass (test header.d=planetsuzy.org ) header.d=example.org"],
+    ["dkim=pass header.d=example.org; dkim=fail header.d=planetsuzy.org"],
+    ["dkim=pass reason=\" header.d=planetsuzy.org \" header.d=example.org"],
+    ["spf=fail; dmarc=none"],
+  ]) {
+    const message = envelope({ sender: "webmaster@planetsuzy.org", auth: "mx.cloudflare.net; " + result });
+    if (from) message.from = from;
+    message.forward = assert.fail;
+    await receiveMail(message, config, assert.fail);
+    assert.ok(message.rejection, result);
+  }
+  for (const options of [{ sender: "webmaster@planetsuzy.org.example.org" }, { auth: "mx.cloudflare.net; spf=pass" }]) {
+    const message = envelope(options);
+    await receiveMail(message, config, assert.fail);
+    assert.ok(message.rejection);
+  }
+});
 
 test("authenticated Outlook forwards send only thread ID, timestamp and stable digest", async () => {
   const received = [];

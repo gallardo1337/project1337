@@ -3,7 +3,7 @@ import { notificationThreadId } from "../../lib/planetSuzyMail.mjs";
 
 // Keep only unquoted tokens outside RFC 8601 comments. A result written inside
 // a reason string or nested comment must never count as a method result.
-function cloudflareDmarcPass(header) {
+function authenticatedSender(header, forum, envelopeFrom) {
   let tokens = "";
   let depth = 0;
   let quoted = false;
@@ -19,8 +19,16 @@ function cloudflareDmarcPass(header) {
   if (depth || quoted) return false;
   const [authority, ...results] = tokens.split(";").map(s => s.trim().toLowerCase());
   const dmarc = results.filter(result => /^dmarc\s*=/.test(result));
-  return /^mx\.cloudflare\.net(?:\s+1)?$/.test(authority) &&
-    dmarc.length === 1 && /^dmarc\s*=\s*pass(?:\s|$)/.test(dmarc[0]);
+  if (!/^mx\.cloudflare\.net(?:\s+1)?$/.test(authority) || dmarc.length > 1) return false;
+  if (/^dmarc\s*=\s*pass(?:\s|$)/.test(dmarc[0])) return true;
+  // The forum has no DMARC policy. Only accept aligned results from the
+  // receiving MX in that case. An explicit DMARC failure is always final.
+  if (!forum || (dmarc.length && !/^dmarc\s*=\s*none(?:\s|$)/.test(dmarc[0]))) return false;
+  const alignedSPF = /^[^@\s<>]+@planetsuzy\.org$/i.test(envelopeFrom ?? "") &&
+    results.some(result => /^spf\s*=\s*pass(?:\s|$)/.test(result));
+  const alignedDKIM = results.some(result => /^dkim\s*=\s*pass(?:\s|$)/.test(result) &&
+    /\sheader\.d\s*=\s*planetsuzy\.org(?:\s|$)/.test(result));
+  return alignedSPF || alignedDKIM;
 }
 
 export async function receiveMail(message, env, request = fetch) {
@@ -30,16 +38,26 @@ export async function receiveMail(message, env, request = fetch) {
   const mail = await PostalMime.parse(message.raw);
   const auth = mail.headers.find(h => h.key === "authentication-results");
   const sender = mail.from?.address?.toLowerCase();
-  if (mail.headers.filter(h => h.key === "from").length !== 1 || !auth ||
-      !cloudflareDmarcPass(auth.value) || !sender ||
-      (sender !== "webmaster@planetsuzy.org" && sender !== env.OUTLOOK_MAILBOX?.toLowerCase())) {
+  const forum = /^[^@\s<>]+@planetsuzy\.org$/.test(sender ?? "");
+  const outlook = env.OUTLOOK_MAILBOX?.trim().toLowerCase();
+  if (mail.headers.filter(h => h.key === "from").length !== 1 || !auth || !sender ||
+      (!forum && sender !== outlook) || !authenticatedSender(auth.value, forum, message.from)) {
     return message.setReject("Unrecognized sender.");
   }
   // Outlook normally includes text/plain. Some forwards contain only HTML
   // with the thread URL as the visible link text.
-  const threadId = notificationThreadId(mail.text) ||
-    notificationThreadId(mail.html?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " "));
-  if (!threadId) return;
+  const threadId = (!forum || sender === "webmaster@planetsuzy.org") && (
+    notificationThreadId(mail.text) ||
+    notificationThreadId(mail.html?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " "))
+  );
+  if (!threadId) {
+    // Account, recovery and unrecognised forum mail must reach the owner.
+    // Never reflect Outlook forwards back to their sender.
+    if (!forum) return;
+    if (!outlook || outlook === env.INBOUND_ADDRESS) throw new Error("Missing mailbox destination.");
+    await message.forward(outlook);
+    return;
+  }
   const identity = mail.messageId || [mail.date, mail.subject, mail.text || mail.html].join("\n");
   const digest = await crypto.subtle.digest("SHA-256",
     new TextEncoder().encode([env.INBOUND_ADDRESS, sender, threadId, identity].join("\n")));
