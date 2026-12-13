@@ -91,6 +91,14 @@ async function loadAllMovies() {
 
 const CHANGELOG = [
   {
+    version: "2.8.7",
+    date: "2026-12-13",
+    items: [
+      "Bei Nebendarstellern, Studios und Tags stehen Formular und Liste auf breiten Bildschirmen nebeneinander. Auf schmalen Bildschirmen haben die Aktionen Platz in einer eigenen Zeile.",
+      "Die Liste der Nebendarsteller zeigt das Cast-Bild vollständig an. Fehlt es, bleibt das bisherige Profilbild sichtbar.",
+    ],
+  },
+  {
     version: "2.8.6",
     date: "2026-12-13",
     items: [
@@ -545,6 +553,8 @@ function VersionHint() {
     </>
   );
 }
+
+const metaGridClass = "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.35fr)]";
 
 // Helper für Chips – Red als Beta-Akzent
 const chipClass = (active) =>
@@ -3792,7 +3802,7 @@ export function DashboardExperience() {
                       </div>
 
                       {activeMetaSection === "mainActors" && (
-                        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.35fr)]">
+                        <div className={metaGridClass}>
                           <form
                             onSubmit={handleAddActor}
                             className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950/95 p-5"
@@ -4060,7 +4070,7 @@ export function DashboardExperience() {
                       )}
 
                       {activeMetaSection === "supportActors" && (
-                        <div className="grid gap-5 xl:grid-cols-[minmax(360px,0.9fr),minmax(0,1.35fr)]">
+                        <div className={metaGridClass}>
                           <form
                             onSubmit={handleAddSupportActor}
                             className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950/95 p-5"
@@ -4172,13 +4182,13 @@ export function DashboardExperience() {
                                       </div>
                                     </div>
                                   ) : (
-                                    <div className="flex items-center justify-between gap-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
                                       <div className="flex min-w-0 items-center gap-3">
-                                        {a.profile_image ? (
+                                        {a.cast_image || a.profile_image ? (
                                           <img
-                                            src={a.profile_image}
+                                            src={a.cast_image || a.profile_image}
                                             alt={a.name}
-                                            className="h-10 w-10 rounded-lg border border-neutral-800 object-cover"
+                                            className={`h-10 w-10 rounded-lg border border-neutral-800 ${a.cast_image ? "object-contain" : "object-cover"}`}
                                             loading="lazy"
                                           />
                                         ) : (
@@ -4220,7 +4230,7 @@ export function DashboardExperience() {
                       )}
 
                       {activeMetaSection === "studios" && (
-                        <div className="grid gap-5 xl:grid-cols-[minmax(360px,0.9fr),minmax(0,1.35fr)]">
+                        <div className={metaGridClass}>
                           <form
                             onSubmit={handleAddStudio}
                             className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950/95 p-5"
@@ -4298,9 +4308,9 @@ export function DashboardExperience() {
                                       </div>
                                     </div>
                                   ) : (
-                                    <div className="flex items-center justify-between gap-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
                                       <div className="min-w-0">
-                                        <span className="truncate text-sm font-medium text-neutral-50">
+                                        <span className="block truncate text-sm font-medium text-neutral-50">
                                           {s.name}
                                         </span>
                                       </div>
@@ -4331,7 +4341,7 @@ export function DashboardExperience() {
                       )}
 
                       {activeMetaSection === "tags" && (
-                        <div className="grid gap-5 xl:grid-cols-[minmax(360px,0.9fr),minmax(0,1.35fr)]">
+                        <div className={metaGridClass}>
                           <form
                             onSubmit={handleAddTag}
                             className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950/95 p-5"
@@ -4415,7 +4425,7 @@ export function DashboardExperience() {
                                       </div>
                                     </div>
                                   ) : (
-                                    <div className="flex items-center justify-between gap-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
                                       <div className="flex min-w-0 items-center gap-2">
                                         <span className="truncate text-sm font-medium text-neutral-50">
                                           {t.name}
@@ -4427,9 +4437,9 @@ export function DashboardExperience() {
                                         ) : null}
                                       </div>
 
-                                      <div className="flex shrink-0 gap-1.5">
+                                      <div className="flex min-w-0 flex-wrap gap-1.5">
                                         <select
-                                          className="max-w-36 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-xs text-neutral-100 focus:border-red-500 focus:outline-none"
+                                          className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-xs text-neutral-100 focus:border-red-500 focus:outline-none sm:w-auto sm:max-w-36"
                                           value={t.category || ""}
                                           onChange={(event) =>
                                             handleSetTagCategory(t, event.target.value)
