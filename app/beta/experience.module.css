@@ -1946,8 +1946,19 @@
 }
 
 .profileImage {
+  --portrait-position: 26% bottom;
   position: absolute;
   inset: 0 42% 0 0;
+  overflow: hidden;
+}
+
+.profileImage:has(> .actorCutout)::before {
+  content: "";
+  position: absolute;
+  inset: -14%;
+  background: radial-gradient(ellipse 47% 54% at 36% 45%,
+    #ff9437, #d7621b 28%, #773413 53%, #3b1b10 72%, transparent);
+  opacity: .65;
 }
 
 .profileImage > img {
@@ -4363,6 +4374,7 @@
   }
 
   .profileImage {
+    --portrait-position: center bottom;
     inset: 0 0 auto;
     height: 82vw;
   }
@@ -5165,7 +5177,58 @@
   }
 }
 
+@keyframes portraitIn {
+  from {
+    opacity: .25;
+    scale: 1.06;
+  }
+}
+
+@keyframes portraitLight {
+  from {
+    opacity: 0;
+    scale: .84;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .profileImage > img,
+  .profileImage::before {
+    transition: translate 330ms cubic-bezier(.2,.7,.2,1);
+  }
+
+  .profileImage::before {
+    translate: calc(-1.65 * var(--portrait-x, 0px)) calc(-1.3 * var(--portrait-y, 0px));
+    animation: portraitLight 1250ms cubic-bezier(.2,.72,.18,1) 60ms backwards;
+  }
+
+  .profileImage > img {
+    translate: var(--portrait-x, 0px) var(--portrait-y, 0px);
+    transform-origin: 50% 35%;
+  }
+
+  /* Cover the edges as a full-bleed photograph follows the pointer. */
+  .profileImage > img:not(.actorCutout) {
+    transform: scale(1.05);
+  }
+
+  .profileImage[data-loaded="false"] > img {
+    opacity: .25;
+    scale: 1.06;
+  }
+
+  .profileImage[data-loaded="true"] > img {
+    animation: portraitIn 1500ms cubic-bezier(.2,.72,.18,1);
+  }
+
+  .profileCopy > * {
+    animation: riseIn 590ms cubic-bezier(.2,.72,.18,1) 150ms backwards;
+  }
+  .profileCopy h1 { animation-delay: 275ms; }
+  .profileFacts { animation-delay: 400ms; }
+  .profileMetrics { animation-delay: 525ms; }
+  .profileLinks { animation-delay: 650ms; }
+
   .gateArt::after {
     animation: lightSweep 1400ms ease-out;
   }
@@ -5180,7 +5243,6 @@
   .loginForm,
   .archiveIntro > *,
   .actorArchiveIntro > *,
-  .profileCopy,
   .detailDashboard {
     animation: riseIn 440ms cubic-bezier(.2, .72, .18, 1) backwards;
   }

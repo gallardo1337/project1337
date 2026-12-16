@@ -156,7 +156,7 @@ function AutoFitMovieTitle({ title, className, maxSize, minSize = 8 }) {
   );
 }
 
-function MediaImage({ src, alt, priority = false, sizes = "100vw" }) {
+function MediaImage({ src, alt, priority = false, sizes = "100vw", onLoad }) {
   if (!src) {
     return (
       <div className={styles.mediaFallback} aria-hidden="true">
@@ -172,6 +172,7 @@ function MediaImage({ src, alt, priority = false, sizes = "100vw" }) {
       fill
       priority={priority}
       sizes={sizes}
+      onLoad={onLoad}
       unoptimized
     />
   );
@@ -183,7 +184,8 @@ function ActorPortrait({ actor, variant = "profile", ...props }) {
   const usePreferredImage = preferredImage && failedImage !== preferredImage;
   if (!usePreferredImage) return <MediaImage src={actor.profileImage} alt={actor.name} {...props} />;
   return <Image src={preferredImage} alt={actor.name} fill unoptimized
-    style={{ objectFit: "contain", objectPosition: "center bottom" }}
+    className={styles.actorCutout}
+    style={{ objectFit: "contain", objectPosition: "var(--portrait-position, center bottom)" }}
     onError={() => setFailedImage(preferredImage)} {...props} />;
 }
 
@@ -2179,6 +2181,37 @@ function ActorStatsModal({ actor, movies, stats, onClose }) {
   );
 }
 
+function ProfilePortrait({ actor }) {
+  const [loaded, setLoaded] = useState(false);
+
+  function movePortrait({ currentTarget, clientX, clientY }) {
+    if (!loaded || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const { left, top, width, height } = currentTarget.getBoundingClientRect();
+    const offset = (fraction) => Math.max(-1, Math.min(1, fraction * 2 - 1));
+    currentTarget.style.setProperty("--portrait-x", `${offset((clientX - left) / width) * 10}px`);
+    currentTarget.style.setProperty("--portrait-y", `${offset((clientY - top) / height) * 6}px`);
+  }
+
+  function resetPortrait({ currentTarget }) {
+    currentTarget.style.removeProperty("--portrait-x");
+    currentTarget.style.removeProperty("--portrait-y");
+  }
+
+  return (
+    <div
+      className={styles.profileImage}
+      data-loaded={loaded}
+      onPointerMove={movePortrait}
+      onPointerLeave={resetPortrait}
+      onPointerCancel={resetPortrait}
+      onPointerUp={(event) => { if (event.pointerType === "touch") resetPortrait(event); }}
+    >
+      <ActorPortrait actor={actor} priority sizes="(max-width: 900px) 100vw, 58vw" onLoad={() => setLoaded(true)} />
+      <div className={styles.profileImageShade} />
+    </div>
+  );
+}
+
 function ActorProfile({ actor, movies, movieSort, setMovieSort, onBack, onOpenMovie }) {
   const age = getAge(actor.birthDate);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -2203,11 +2236,8 @@ function ActorProfile({ actor, movies, movieSort, setMovieSort, onBack, onOpenMo
 
   return (
     <main className={styles.profilePage}>
-      <section className={styles.profileHero}>
-        <div className={styles.profileImage}>
-          <ActorPortrait actor={actor} priority sizes="(max-width: 760px) 100vw, 54vw" />
-          <div className={styles.profileImageShade} />
-        </div>
+      <section className={styles.profileHero} key={actor.id}>
+        <ProfilePortrait actor={actor} />
         <button type="button" className={styles.backButton} onClick={onBack}><Icon name="back" /> Collection</button>
         <div className={styles.profileCounter}>{String(movies.length).padStart(2, "0")} FILMS</div>
         <div className={styles.profileCopy}>
