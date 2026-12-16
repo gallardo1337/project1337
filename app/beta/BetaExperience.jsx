@@ -1943,7 +1943,7 @@ function MovieArchive({
 }) {
   return (
     <main className={styles.archivePage}>
-      <section className={styles.archiveIntro}>
+      <section className={styles.archiveIntro} key={favoritesMode ? "favorites" : "films"}>
         <span>{favoritesMode ? "Personal selection" : "Complete catalogue"} / {new Date().getFullYear()}</span>
         <h1>{favoritesMode ? <>My<br /><em>Favorites</em></> : <>Film<br /><em>Archive</em></>}</h1>
         <p>{subtitle || `${movies.length} Filme`} · persönlich kuratiert und sofort verfügbar.</p>

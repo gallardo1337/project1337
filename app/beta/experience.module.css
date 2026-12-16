@@ -1147,12 +1147,14 @@
   transform: translateX(-1px);
 }
 
-.movieCard:hover .movieVisual > img {
+.movieCard:hover .movieVisual > img,
+.movieCardOpen:focus-visible .movieVisual > img {
   transform: scale(1.045);
   filter: brightness(.78);
 }
 
-.movieCard:hover .moviePlay {
+.movieCard:hover .moviePlay,
+.movieCardOpen:focus-visible .moviePlay {
   opacity: 1;
   transform: translate(-50%, -50%);
 }
@@ -1428,7 +1430,7 @@
   width: 18px;
 }
 
-.actorCard:hover .actorVisual > img {
+.actorCard:is(:hover, :focus-visible) .actorVisual > img {
   transform: scale(1.045);
   filter: saturate(1);
 }
@@ -5135,6 +5137,106 @@
 @media (max-width: 480px) {
   .rouletteFacts {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+@keyframes lightSweep {
+  from {
+    opacity: 0;
+    translate: -180% 0;
+  }
+}
+
+@keyframes rowIn {
+  from {
+    opacity: .5;
+    translate: 0 18px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gateArt::after {
+    animation: lightSweep 1400ms ease-out;
+  }
+
+  .theater {
+    animation: fadeIn 300ms ease-out;
+  }
+
+  .gateMonogram,
+  .gatePanel > h1,
+  .gatePanel > p,
+  .loginForm,
+  .archiveIntro > *,
+  .actorArchiveIntro > *,
+  .profileCopy,
+  .detailDashboard {
+    animation: riseIn 440ms cubic-bezier(.2, .72, .18, 1) backwards;
+  }
+
+  .gatePanel > p,
+  .archiveIntro h1,
+  .actorArchiveIntro h1 {
+    animation-delay: 55ms;
+  }
+
+  .loginForm,
+  .archiveIntro p,
+  .actorArchiveIntro p {
+    animation-delay: 110ms;
+  }
+
+  .accountMenu {
+    animation: riseIn 180ms ease-out;
+  }
+
+  /* Keep the whole row together, even when scrolling horizontally. */
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 100px) {
+    .movieRail,
+    .actorMosaic,
+    .profileCollectionHead,
+    .similarSection,
+    .manifesto h2 {
+      animation: rowIn linear backwards;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 100px;
+    }
+  }
+
+  .toolButton,
+  .accountButton,
+  .primaryAction,
+  .secondaryAction {
+    transition: scale 160ms ease, background-color 180ms ease, border-color 180ms ease;
+  }
+
+  :is(.toolButton, .accountButton, .primaryAction, .secondaryAction):active {
+    scale: .96;
+  }
+
+  .actorArrow,
+  .secondaryAction svg,
+  .sectionHeading > button svg,
+  .manifesto button svg {
+    transition: translate 220ms ease-out;
+  }
+
+  .actorCard:is(:hover, :focus-visible) .actorArrow,
+  .secondaryAction:is(:hover, :focus-visible) svg,
+  .sectionHeading > button:is(:hover, :focus-visible) svg,
+  .manifesto button:is(:hover, :focus-visible) svg {
+    translate: 4px 0;
   }
 }
 
